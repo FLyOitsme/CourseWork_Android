@@ -1,0 +1,88 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ru.techfix.mobile'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ru.techfix.mobile'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    buildFeatures { viewBinding true; buildConfig true }
+
+    defaultConfig {
+        buildConfigField 'String', 'API_HOST', groovy.json.JsonOutput.toJson(
+                providers.gradleProperty('techfixApiHost').orElse('http://10.0.2.2').get())
+    }
+
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Локальные тесты на JVM (Robolectric): нужны реальные ресурсы и манифест,
+    // иначе фрагменты не найдут разметку, строки и темы.
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+            all {
+                // Robolectric на Java 17+ требует доступа к внутренним классам JDK.
+                jvmArgs += [
+                        '--add-opens=java.base/java.lang=ALL-UNNAMED',
+                        '--add-opens=java.base/java.util=ALL-UNNAMED',
+                        '--add-opens=java.base/java.io=ALL-UNNAMED',
+                        '--add-opens=java.base/java.net=ALL-UNNAMED',
+                        '--add-opens=java.base/java.security=ALL-UNNAMED',
+                        '--add-opens=java.base/java.text=ALL-UNNAMED',
+                        '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED',
+                        '--add-opens=java.desktop/java.awt.font=ALL-UNNAMED',
+                        '--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED',
+                ]
+                testLogging {
+                    events 'failed', 'skipped'
+                    exceptionFormat 'full'
+                }
+                // Тесты живут в пакете приложения и подхватываются без
+                // дополнительного --tests. Фильтр задан явно, чтобы сборка
+                // не зависела от формата аргумента командной строки.
+                useJUnit()
+                include '**/ru/techfix/mobile/**'
+                systemProperty 'robolectric.logging.enabled', 'false'
+            }
+        }
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.fragment:fragment:1.8.4'
+    implementation 'androidx.navigation:navigation-fragment:2.8.3'
+    implementation 'androidx.navigation:navigation-ui:2.8.3'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-livedata:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-runtime:2.8.7'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'androidx.test:core:1.6.1'
+    testImplementation 'androidx.test.ext:junit:1.2.1'
+    // androidx.fragment:fragment-testing НЕ используется: FragmentScenario
+    // требует fragment-testing-manifest, а тот не содержит скомпилированного
+    // класса R, из-за чего падает в Robolectric (NoClassDefFoundError).
+    // Экраны тестируются через собственный TestHostActivity.
+    // InstantTaskExecutorRule (при необходимости синхронных LiveData в тестах).
+    testImplementation 'androidx.arch.core:core-testing:2.2.0'
+    // Robolectric 4.15 — последняя версия для AGP 8.10.1, поддерживающая API 35
+    // (совпадает с compileSdk) без требования AGP 9.x.
+    testImplementation 'org.robolectric:robolectric:4.15'
+}

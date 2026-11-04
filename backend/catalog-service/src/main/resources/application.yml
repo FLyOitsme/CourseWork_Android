@@ -1,0 +1,17 @@
+server:
+  port: ${PORT:8082}
+spring:
+  application:
+    name: catalog-service
+  datasource:
+    url: jdbc:h2:file:./data/catalog;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

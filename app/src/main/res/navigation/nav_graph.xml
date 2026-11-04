@@ -1,0 +1,24 @@
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph" app:startDestination="@id/homeFragment">
+    <fragment android:id="@+id/homeFragment" android:name="ru.techfix.mobile.ui.home.HomeFragment" android:label="home">
+        <action android:id="@+id/to_booking" app:destination="@id/bookingFragment" />
+        <action android:id="@+id/to_services" app:destination="@id/servicesFragment" />
+        <action android:id="@+id/to_requests" app:destination="@id/requestsFragment" />
+    </fragment>
+    <fragment android:id="@+id/servicesFragment" android:name="ru.techfix.mobile.ui.services.ServicesFragment" />
+    <fragment android:id="@+id/requestsFragment" android:name="ru.techfix.mobile.ui.requests.RequestsFragment" />
+    <fragment android:id="@+id/orderDetailsFragment" android:name="ru.techfix.mobile.ui.requests.OrderDetailsFragment">
+        <argument android:name="orderId" app:argType="string" android:defaultValue="REP-2847" />
+    </fragment>
+    <fragment android:id="@+id/profileFragment" android:name="ru.techfix.mobile.ui.profile.ProfileFragment" />
+    <fragment android:id="@+id/bookingFragment" android:name="ru.techfix.mobile.ui.booking.BookingFragment">
+        <argument android:name="deviceId" app:argType="string" android:defaultValue="@null" app:nullable="true" />
+        <argument android:name="serviceId" app:argType="string" android:defaultValue="@null" app:nullable="true" />
+    </fragment>
+    <fragment android:id="@+id/bookingSuccessFragment" android:name="ru.techfix.mobile.ui.booking.BookingSuccessFragment">
+        <argument android:name="date" app:argType="string" android:defaultValue="" />
+        <argument android:name="time" app:argType="string" android:defaultValue="" />
+        <argument android:name="branch" app:argType="string" android:defaultValue="" />
+    </fragment>
+</navigation>

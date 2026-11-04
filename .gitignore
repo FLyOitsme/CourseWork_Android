@@ -22,3 +22,27 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Android and Gradle local files
+.gradle/
+.gradle-local/
+.android-local/
+.tmp-local/
+.idea/
+**/build/
+local.properties
+*.iml
+.cxx/
+.externalNativeBuild/
+captures/
+
+# Signing keys and local credentials
+*.jks
+*.keystore
+*.pem
+*.p12
+*.env
+.env.*
+
+# Gradle wrapper is required to build the project
+!**/gradle/wrapper/gradle-wrapper.jar

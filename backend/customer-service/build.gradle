@@ -1,0 +1,1 @@
+springBoot { mainClass = 'ru.techfix.customer.CustomerApplication' }

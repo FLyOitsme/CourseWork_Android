@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Манифест для локальных (Robolectric) тестов.
+
+  AGP склеивает его с основным манифестом в src/main: объявление приложения и
+  MainActivity берётся оттуда, а здесь добавляется только TestHostActivity,
+  которую Robolectric должен видеть, чтобы создать её через
+  Robolectric.buildActivity().
+
+  Нужен потому, что артефакт androidx.fragment:fragment-testing-manifest не
+  содержит скомпилированного класса R, из-за чего FragmentScenario в
+  Robolectric падает с NoClassDefFoundError.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="ru.techfix.mobile.TestHostActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TechFix" />
+    </application>
+</manifest>

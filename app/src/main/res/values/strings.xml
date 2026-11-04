@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Бренд и навигация -->
+    <string name="app_name">TechFix</string>
+    <string name="brand">TechFix</string>
+    <string name="nav_home">Главная</string>
+    <string name="nav_requests">Заказы</string>
+    <string name="nav_booking">Запись</string>
+    <string name="nav_services">Услуги</string>
+    <string name="nav_profile">Профиль</string>
+
+    <!-- Главная -->
+    <string name="home_title">Главная</string>
+    <string name="home_loading">Загрузка…</string>
+    <string name="home_error">Ошибка: %1$s</string>
+    <string name="home_loading_error">Ошибка загрузки</string>
+    <string name="home_greeting">Здравствуйте, %1$s</string>
+    <string name="home_your_devices">Ваши устройства</string>
+    <string name="home_active_request">Активная заявка</string>
+    <string name="home_quick_actions">Быстрые действия</string>
+    <string name="home_book_repair">Записаться на ремонт</string>
+    <string name="home_primary_device">Основное устройство</string>
+    <string name="home_serial">Серийный номер: %1$s</string>
+    <string name="home_request_subtitle">%1$s \u00B7 В работе</string>
+    <string name="home_ready_at">Ожидаемая готовность: %1$s</string>
+    <string name="home_catalog">Каталог услуг</string>
+    <string name="home_history">История ремонтов</string>
+    <string name="home_greeting_demo">Здравствуйте, Сергей</string>
+    <string name="home_active_demo">Ваш MacBook сейчас в ремонте</string>
+    <string name="home_other_orders">Другие заказы</string>
+    <string name="home_promo_title">Диагностика — за наш счёт</string>
+    <string name="home_promo_subtitle">При ремонте ноутбука до 30 сентября</string>
+    <string name="home_magsafe">Замена MagSafe</string>
+    <string name="home_repair_details">Подробнее о ремонте</string>
+
+    <!-- Запись на ремонт -->
+    <string name="booking_title">Запись на ремонт</string>
+    <string name="booking_step">Шаг %1$d из 3</string>
+    <string name="booking_device">Ваше устройство</string>
+    <string name="booking_service">Услуга</string>
+    <string name="booking_branch">Филиал</string>
+    <string name="booking_comment">Комментарий мастеру</string>
+    <string name="booking_comment_hint">Опишите проблему</string>
+    <string name="booking_date">Дата визита</string>
+    <string name="booking_time">Свободное время</string>
+    <string name="booking_summary">Итог записи</string>
+    <string name="booking_next">Далее</string>
+    <string name="booking_pick_time">Выбрать время</string>
+    <string name="booking_confirm">Подтвердить запись</string>
+    <string name="booking_submitting">Создаём запись…</string>
+    <string name="booking_submit_error">Не удалось создать запись</string>
+    <string name="booking_time_hint">Выберите время</string>
+    <string name="booking_service_option">%1$s \u00B7 от %2$d ₽</string>
+    <string name="booking_confirmed_title">Вы записаны</string>
+    <string name="booking_confirmed_body">Ждём вас %1$s в %2$s. Мастер уже получил информацию о заявке.</string>
+    <string name="booking_details">Филиал: %1$s\nДата: %2$s\nВремя: %3$s\nСтатус: Подтверждено</string>
+    <string name="booking_back">\u2039  Назад</string>
+    <string name="back">Назад</string>
+    <string name="to_home">На главную</string>
+
+    <!-- Каталог услуг -->
+    <string name="services_title">Услуги</string>
+    <string name="services_hint">Выберите услугу и узнайте ориентировочную стоимость</string>
+    <string name="services_price_from">от %1$d ₽</string>
+    <string name="services_book">Записаться</string>
+    <string name="services_subtitle">Прайс-лист и сроки выполнения</string>
+    <string name="services_search_hint">Поиск услуги...</string>
+    <string name="services_not_found">Не нашли нужную услугу?</string>
+    <string name="services_diagnosis">Записаться на диагностику</string>
+
+    <!-- Мои заявки -->
+    <string name="requests_title">Мои заказы</string>
+    <string name="order_received">Принято</string>
+    <string name="order_ready">Готовность</string>
+    <string name="order_price">Стоимость</string>
+    <string name="order_progress">Прогресс</string>
+    <string name="order_description">Описание</string>
+    <string name="order_history">История работ</string>
+    <string name="order_master">Мастер: %1$s</string>
+    <string name="request_status_confirmed">Подтверждено</string>
+    <string name="request_status_in_progress">В работе</string>
+    <string name="request_status_done">Завершено</string>
+    <string name="request_status_cancelled">Отменено</string>
+    <string name="api_loading">Загрузка данных…</string>
+    <string name="api_load_error">Не удалось загрузить данные. Проверьте, что backend запущен.</string>
+    <string name="api_empty_orders">Заявок пока нет</string>
+    <string name="request_subtitle">%1$s \u00B7 %2$s</string>
+    <string name="request_number">№ %1$s \u00B7 %2$s</string>
+    <string name="request_visit_at">Визит: %1$s</string>
+    <string name="request_ready_at">Готовность: %1$s</string>
+    <string name="request_closed_at">Закрыто: %1$s</string>
+
+    <!-- Профиль -->
+    <string name="profile_subtitle">%1$s \u00B7 клиент с %2$d года</string>
+    <!-- Три колонки статистики: значение в строке заголовка, подпись — в подзаголовке -->
+    <string name="profile_stats_values">12                 3                 %1$d ₽</string>
+    <string name="profile_stats_labels">Заявок             Устройства             Баланс</string>
+    <string name="profile_devices">Мои устройства</string>
+    <string name="profile_repair_count">12</string>
+    <string name="profile_repairs">Ремонтов</string>
+    <string name="profile_device_count">4</string>
+    <string name="profile_device_caption">Устройств</string>
+    <string name="profile_bonus_count">640 ₽</string>
+    <string name="profile_bonuses">Бонусы</string>
+    <string name="profile_devices_subtitle">4 устройства</string>
+    <string name="profile_devices_dialog">MacBook Pro 14\"\niPhone 14 Pro\nASUS ROG G513</string>
+    <string name="profile_notifications">Уведомления</string>
+    <string name="profile_notifications_enabled">Включены</string>
+    <string name="profile_notifications_dialog">Уведомления о ремонте включены</string>
+    <string name="profile_workshop_address">Адрес мастерской</string>
+    <string name="profile_address_value">ул. Ленина, 45</string>
+    <string name="profile_hours">График работы</string>
+    <string name="profile_hours_value">Пн–Вс: 09:00–21:00</string>
+    <string name="profile_hours_dialog">Ежедневно с 09:00 до 21:00</string>
+    <string name="profile_call">Позвонить</string>
+    <string name="profile_phone">+7 (800) 100-50-77</string>
+    <string name="profile_chat">Написать в чат</string>
+    <string name="profile_chat_channels">Telegram / WhatsApp</string>
+    <string name="profile_chat_dialog">Свяжитесь с нами по номеру +7 (800) 100-50-77</string>
+    <string name="close">Закрыть</string>
+    <string name="profile_history">История ремонтов</string>
+    <string name="profile_address">Адрес сервисного центра</string>
+    <string name="profile_settings">Настройки профиля</string>
+
+    <!-- Служебные и диагностические сообщения -->
+    <string name="nav_host_missing">Navigation host is missing</string>
+</resources>

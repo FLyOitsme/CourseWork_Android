@@ -1,0 +1,7 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/homeFragment" android:icon="@drawable/ic_nav_home" android:title="@string/nav_home" />
+    <item android:id="@+id/requestsFragment" android:icon="@drawable/ic_nav_orders" android:title="@string/nav_requests" />
+    <item android:id="@+id/bookingFragment" android:icon="@drawable/ic_nav_booking" android:title="@string/nav_booking" />
+    <item android:id="@+id/servicesFragment" android:icon="@drawable/ic_nav_services" android:title="@string/nav_services" />
+    <item android:id="@+id/profileFragment" android:icon="@drawable/ic_nav_profile" android:title="@string/nav_profile" />
+</menu>
