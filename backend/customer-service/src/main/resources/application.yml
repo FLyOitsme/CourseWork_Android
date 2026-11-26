@@ -4,14 +4,20 @@ spring:
   application:
     name: customer-service
   datasource:
-    url: jdbc:h2:file:./data/customer;DB_CLOSE_ON_EXIT=FALSE
-    username: sa
+    url: ${DB_URL:jdbc:h2:file:./data/customer;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+techfix:
+  token-secret: ${TECHFIX_TOKEN_SECRET:local-development-secret-change-before-deployment}
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics

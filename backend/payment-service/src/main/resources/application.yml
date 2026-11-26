@@ -1,0 +1,25 @@
+server:
+  port: ${PORT:8086}
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/payment;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+techfix:
+  token-secret: ${TECHFIX_TOKEN_SECRET:local-development-secret-change-before-deployment}
+  request-url: ${REQUEST_SERVICE_URL:http://localhost:8083}
+  provider-url: ${PAYMENT_PROVIDER_URL:}
+  provider-key: ${PAYMENT_PROVIDER_KEY:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

@@ -28,12 +28,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
 
-/** HTTP-реализация репозитория для трёх локальных сервисов TechFix. */
+/** HTTP-реализация репозитория для локальных сервисов TechFix. */
 public final class ApiTechFixRepository implements TechFixRepository, AutoCloseable {
     private static final DateTimeFormatter DISPLAY_DATE =
             DateTimeFormatter.ofPattern("d MMMM yyyy", new Locale("ru"));
     private final String host;
     private final String customerId;
+    private final String password;
+    private volatile String accessToken;
+    private volatile long tokenExpiresAt;
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
     private volatile List<Models.Device> deviceCache = List.of();
     private volatile List<Models.Service> serviceCache = List.of();
@@ -41,8 +44,14 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
 
     /** Настраивает адрес локальных сервисов и идентификатор клиента. */
     public ApiTechFixRepository(String host, String customerId) {
+        this(host, customerId, "demo-password");
+    }
+
+    /** Настраивает пароль демонстрационного клиента для получения короткого токена. */
+    public ApiTechFixRepository(String host, String customerId, String password) {
         this.host = Objects.requireNonNull(host).replaceAll("/+$", "");
         this.customerId = Objects.requireNonNull(customerId);
+        this.password = Objects.requireNonNull(password);
     }
 
     private interface Operation<T> {
@@ -119,7 +128,7 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
     /** Предлагает семь ближайших дат для визита. */
     @Override public List<String> dates() {
         List<String> result = new ArrayList<>();
-        for (int i = 1; i <= 7; i++) result.add(LocalDate.now().plusDays(i).toString());
+        for (int i = 1; i <= 7; i++) result.add(LocalDate.now(ZoneId.of("Europe/Moscow")).plusDays(i).toString());
         return result;
     }
 
@@ -175,7 +184,7 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
                     .map(Branch::id).findFirst().orElseThrow(() ->
                             new IllegalArgumentException("Выбранный филиал не найден"));
             String visitAt = LocalDate.parse(booking.date).atTime(LocalTime.parse(booking.time))
-                    .atZone(ZoneId.systemDefault()).toOffsetDateTime().toString();
+                    .atZone(ZoneId.of("Europe/Moscow")).toOffsetDateTime().toString();
             JSONObject body = new JSONObject();
             body.put("customerId", customerId);
             body.put("deviceId", deviceId);
@@ -237,11 +246,13 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
     private String call(int port, String method, String path, String body) {
         HttpURLConnection connection = null;
         try {
+            String bearer = port == 8080 ? null : token();
             connection = (HttpURLConnection) new URL(host + ":" + port + path).openConnection();
             connection.setRequestMethod(method);
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(5000);
             connection.setRequestProperty("Accept", "application/json");
+            if (bearer != null) connection.setRequestProperty("Authorization", "Bearer " + bearer);
             if (body != null) {
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
@@ -267,6 +278,23 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
             throw new IllegalStateException("Не удалось обратиться к API " + port, error);
         } finally {
             if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** Обновляет токен до истечения срока действия; вход выполняется вне главного потока. */
+    private synchronized String token() {
+        if (accessToken != null && System.currentTimeMillis() < tokenExpiresAt) return accessToken;
+        try {
+            JSONObject credentials = new JSONObject();
+            credentials.put("phone", "+7 (999) 000-00-00");
+            credentials.put("password", password);
+            JSONObject result = new JSONObject(call(8080, "POST", "/api/v1/auth/login", credentials.toString()));
+            accessToken = result.getString("accessToken");
+            tokenExpiresAt = System.currentTimeMillis() +
+                    Math.max(1, result.getLong("expiresIn") - 60) * 1000;
+            return accessToken;
+        } catch (JSONException error) {
+            throw new IllegalStateException("Некорректный ответ сервиса авторизации", error);
         }
     }
 

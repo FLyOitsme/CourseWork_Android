@@ -2,7 +2,7 @@ plugins { id 'org.springframework.boot' version '4.0.9' apply false }
 
 subprojects {
     apply plugin: 'java'
-    apply plugin: 'org.springframework.boot'
+    if (project.name != 'security-common') apply plugin: 'org.springframework.boot'
 
     group = 'ru.techfix'
     version = '0.1.0'
@@ -23,4 +23,15 @@ subprojects {
     }
 
     tasks.withType(Test).configureEach { useJUnitPlatform() }
+}
+
+configure(subprojects.findAll { it.name in ['auth-service', 'customer-service',
+        'catalog-service', 'request-service', 'schedule-service',
+        'notification-service', 'payment-service'] }) {
+    dependencies {
+        implementation 'org.springframework.boot:spring-boot-starter-flyway'
+        implementation 'org.flywaydb:flyway-core'
+        implementation 'org.flywaydb:flyway-database-postgresql'
+        runtimeOnly 'org.postgresql:postgresql'
+    }
 }

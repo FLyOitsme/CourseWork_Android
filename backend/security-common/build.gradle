@@ -1,0 +1,6 @@
+plugins { id 'java-library' }
+dependencies {
+    implementation 'org.springframework:spring-web'
+    implementation 'jakarta.servlet:jakarta.servlet-api'
+    implementation 'org.springframework:spring-context'
+}

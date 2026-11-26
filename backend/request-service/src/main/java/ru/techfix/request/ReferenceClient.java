@@ -5,6 +5,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import ru.techfix.security.TokenCodec;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
@@ -13,11 +15,17 @@ import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 class ReferenceClient {
     private final RestClient customers;
     private final RestClient catalog;
+    private final TokenCodec tokens;
 
     ReferenceClient(@Value("${techfix.customer-url}") String customerUrl,
-            @Value("${techfix.catalog-url}") String catalogUrl) {
-        this.customers = RestClient.create(customerUrl);
-        this.catalog = RestClient.create(catalogUrl);
+            @Value("${techfix.catalog-url}") String catalogUrl,
+            @Value("${techfix.token-secret}") String secret) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(3000);
+        factory.setReadTimeout(3000);
+        this.customers = RestClient.builder().baseUrl(customerUrl).requestFactory(factory).build();
+        this.catalog = RestClient.builder().baseUrl(catalogUrl).requestFactory(factory).build();
+        this.tokens = new TokenCodec(secret);
     }
 
     void requireCustomer(String id) {
@@ -37,9 +45,11 @@ class ReferenceClient {
         return read(catalog, "/api/v1/branches/{id}", BranchRef.class, id);
     }
 
-    private static <T> T read(RestClient client, String path, Class<T> type, Object... ids) {
+    private <T> T read(RestClient client, String path, Class<T> type, Object... ids) {
         try {
-            T value = client.get().uri(path, ids).retrieve().body(type);
+            T value = client.get().uri(path, ids).headers(headers ->
+                    headers.setBearerAuth(tokens.issue("request-service", TokenCodec.Role.SERVICE, 60)))
+                    .retrieve().body(type);
             if (value == null) throw new ResponseStatusException(SERVICE_UNAVAILABLE, "Empty reference response");
             return value;
         } catch (RestClientResponseException error) {

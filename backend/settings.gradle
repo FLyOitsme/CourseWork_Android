@@ -1,4 +1,5 @@
 pluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }
 dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { mavenCentral() } }
 rootProject.name = 'techfix-backend'
-include 'customer-service', 'catalog-service', 'request-service'
+include 'security-common', 'auth-service', 'customer-service', 'catalog-service',
+        'request-service', 'schedule-service', 'notification-service', 'payment-service', 'api-gateway'

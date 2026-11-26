@@ -12,11 +12,13 @@ import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.transaction.Transactional;
 import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -29,31 +31,51 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import ru.techfix.security.AccessControl;
+import ru.techfix.security.TokenCodec;
 
 @RestController
 @RequestMapping("/api/v1/requests")
 public class RepairRequestController {
     private final RepairRequestRepository requests;
     private final ReferenceClient references;
+    private final AccessControl access;
+    private final ScheduleClient schedule;
+    private final RequestOutboxRepository outbox;
 
-    RepairRequestController(RepairRequestRepository requests, ReferenceClient references) {
-        this.requests = requests; this.references = references;
+    RepairRequestController(RepairRequestRepository requests, ReferenceClient references,
+            AccessControl access, ScheduleClient schedule, RequestOutboxRepository outbox) {
+        this.requests = requests; this.references = references; this.access = access;
+        this.schedule = schedule; this.outbox = outbox;
     }
 
     @PostMapping
+    @Transactional
     public ResponseEntity<RequestView> create(@Valid @RequestBody NewRequest input) {
+        access.requireOwnerOrStaff(input.customerId());
         references.requireCustomer(input.customerId());
         ReferenceClient.DeviceRef device = references.requireDevice(input.customerId(), input.deviceId());
         ReferenceClient.ServiceRef service = references.requireService(input.serviceId());
         ReferenceClient.BranchRef branch = references.requireBranch(input.branchId());
-        RepairRequestEntity saved = requests.save(new RepairRequestEntity(UUID.randomUUID().toString(),
+        String id = UUID.randomUUID().toString();
+        schedule.reserve(id, branch.id(), input.visitAt());
+        RepairRequestEntity saved;
+        try { saved = requests.saveAndFlush(new RepairRequestEntity(id,
                 input.customerId(), device.id(), device.model(), service.id(), service.name(),
                 branch.id(), branch.name(), input.visitAt(), input.note()));
+            outbox.saveAndFlush(new RequestOutbox(id, input.customerId(), OutboxKind.NOTIFY,
+                    "CONFIRMED", "Запись на ремонт подтверждена")); }
+        catch (RuntimeException error) {
+            try { schedule.release(id); }
+            catch (RuntimeException releaseError) { error.addSuppressed(releaseError); }
+            throw error;
+        }
         return ResponseEntity.created(URI.create("/api/v1/requests/" + saved.id)).body(view(saved));
     }
 
     @GetMapping
     public List<RequestView> list(@RequestParam String customerId) {
+        access.requireOwnerOrStaff(customerId);
         references.requireCustomer(customerId);
         return requests.findByCustomerIdOrderByCreatedAtDesc(customerId).stream()
                 .map(RepairRequestController::view).toList();
@@ -61,6 +83,7 @@ public class RepairRequestController {
 
     @GetMapping("/active")
     public ResponseEntity<RequestView> active(@RequestParam String customerId) {
+        access.requireOwnerOrStaff(customerId);
         references.requireCustomer(customerId);
         return requests.findFirstByCustomerIdAndStatusOrderByCreatedAtDesc(customerId, RequestStatus.IN_PROGRESS)
                 .map(RepairRequestController::view).map(ResponseEntity::ok)
@@ -68,10 +91,16 @@ public class RepairRequestController {
     }
 
     @GetMapping("/{id}")
-    public RequestView get(@PathVariable String id) { return view(find(id)); }
+    public RequestView get(@PathVariable String id) {
+        RepairRequestEntity value = find(id);
+        access.requireOwnerOrStaff(value.customerId);
+        return view(value);
+    }
 
     @PatchMapping("/{id}/status")
+    @Transactional
     public RequestView changeStatus(@PathVariable String id, @Valid @RequestBody StatusChange input) {
+        access.require(TokenCodec.Role.STAFF);
         RepairRequestEntity value = find(id);
         boolean valid = switch (value.status) {
             case CONFIRMED -> input.status() == RequestStatus.IN_PROGRESS || input.status() == RequestStatus.CANCELLED;
@@ -82,7 +111,17 @@ public class RepairRequestController {
         value.status = input.status();
         if (value.status == RequestStatus.DONE || value.status == RequestStatus.CANCELLED)
             value.closedAt = OffsetDateTime.now();
-        return view(requests.save(value));
+        RequestView updated;
+        try { updated = view(requests.saveAndFlush(value)); }
+        catch (ObjectOptimisticLockingFailureException error) {
+            throw new ResponseStatusException(CONFLICT, "Request changed concurrently", error);
+        }
+        outbox.save(new RequestOutbox(id, value.customerId, OutboxKind.NOTIFY,
+                value.status.name(), "Статус заявки: " + value.status.name()));
+        if (value.status == RequestStatus.CANCELLED)
+            outbox.save(new RequestOutbox(id, value.customerId, OutboxKind.RELEASE_SLOT,
+                    "CANCELLED", "Release reservation"));
+        return updated;
     }
 
     private RepairRequestEntity find(String id) {

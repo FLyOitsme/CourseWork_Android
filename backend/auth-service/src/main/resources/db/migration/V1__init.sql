@@ -1,0 +1,6 @@
+CREATE TABLE accounts (
+  id VARCHAR(64) PRIMARY KEY,
+  phone VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(32) NOT NULL
+);

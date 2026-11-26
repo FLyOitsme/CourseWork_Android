@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,38 +22,52 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import ru.techfix.security.AccessControl;
+import ru.techfix.security.TokenCodec;
 
 @RestController
 @RequestMapping("/api/v1/customers")
 public class CustomerController {
     private final CustomerRepository customers;
     private final DeviceRepository devices;
+    private final AccessControl access;
 
-    CustomerController(CustomerRepository customers, DeviceRepository devices) {
+    CustomerController(CustomerRepository customers, DeviceRepository devices, AccessControl access) {
         this.customers = customers;
         this.devices = devices;
+        this.access = access;
     }
 
     @GetMapping("/{customerId}")
     public CustomerView customer(@PathVariable String customerId) {
+        access.requireOwnerOrStaff(customerId);
         return view(findCustomer(customerId));
     }
 
     @PostMapping
     public ResponseEntity<CustomerView> createCustomer(@Valid @RequestBody NewCustomer input) {
-        CustomerEntity saved = customers.save(new CustomerEntity(UUID.randomUUID().toString(),
-                input.name(), input.phone(), input.clientSince(), 0));
+        String id = access.require(TokenCodec.Role.CUSTOMER).subject();
+        if (customers.existsById(id)) throw new ResponseStatusException(CONFLICT, "Profile exists");
+        CustomerEntity saved;
+        try { saved = customers.saveAndFlush(new CustomerEntity(id,
+                input.name(), input.phone(), input.clientSince(), 0)); }
+        catch (DataIntegrityViolationException error) {
+            throw new ResponseStatusException(CONFLICT, "Profile exists", error);
+        }
         return ResponseEntity.created(URI.create("/api/v1/customers/" + saved.id)).body(view(saved));
     }
 
     @GetMapping("/{customerId}/devices")
     public List<DeviceView> devices(@PathVariable String customerId) {
+        access.requireOwnerOrStaff(customerId);
         findCustomer(customerId);
         return devices.findByCustomerIdOrderByModelAsc(customerId).stream().map(CustomerController::view).toList();
     }
 
     @GetMapping("/{customerId}/devices/{deviceId}")
     public DeviceView device(@PathVariable String customerId, @PathVariable String deviceId) {
+        access.requireOwnerOrStaff(customerId);
         findCustomer(customerId);
         return view(devices.findByIdAndCustomerId(deviceId, customerId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Device not found")));
@@ -61,6 +76,7 @@ public class CustomerController {
     @PostMapping("/{customerId}/devices")
     public ResponseEntity<DeviceView> createDevice(@PathVariable String customerId,
             @Valid @RequestBody NewDevice input) {
+        access.requireOwnerOrStaff(customerId);
         findCustomer(customerId);
         DeviceEntity saved = devices.save(new DeviceEntity(UUID.randomUUID().toString(), customerId,
                 input.model(), input.serial(), input.primary()));

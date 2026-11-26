@@ -1,0 +1,24 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/auth;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+techfix:
+  token-secret: ${TECHFIX_TOKEN_SECRET:local-development-secret-change-before-deployment}
+  demo-password: ${DEMO_PASSWORD:demo-password}
+  staff-password: ${STAFF_PASSWORD:staff-password}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

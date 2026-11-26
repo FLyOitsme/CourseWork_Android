@@ -18,6 +18,8 @@ android {
     defaultConfig {
         buildConfigField 'String', 'API_HOST', groovy.json.JsonOutput.toJson(
                 providers.gradleProperty('techfixApiHost').orElse('http://10.0.2.2').get())
+        buildConfigField 'String', 'DEMO_PASSWORD', groovy.json.JsonOutput.toJson(
+                providers.gradleProperty('techfixDemoPassword').orElse('demo-password').get())
     }
 
     compileOptions {

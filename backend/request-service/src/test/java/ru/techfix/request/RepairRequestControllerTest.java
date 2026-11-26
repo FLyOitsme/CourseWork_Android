@@ -17,7 +17,9 @@ import static org.mockito.Mockito.when;
 class RepairRequestControllerTest {
     private final RepairRequestRepository repository = mock(RepairRequestRepository.class);
     private final RepairRequestController controller =
-            new RepairRequestController(repository, mock(ReferenceClient.class));
+            new RepairRequestController(repository, mock(ReferenceClient.class),
+                    mock(ru.techfix.security.AccessControl.class), mock(ScheduleClient.class),
+                    mock(RequestOutboxRepository.class));
 
     @Test
     void cannotCompleteARequestBeforeWorkStarts() {
@@ -38,7 +40,7 @@ class RepairRequestControllerTest {
         RepairRequestEntity value = request();
         value.status = RequestStatus.IN_PROGRESS;
         when(repository.findById(value.id)).thenReturn(Optional.of(value));
-        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(repository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 
         RepairRequestController.RequestView result = controller.changeStatus(value.id,
                 new RepairRequestController.StatusChange(RequestStatus.DONE));

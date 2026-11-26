@@ -12,7 +12,8 @@ public class TechFixApplication extends Application {
     /** Подключает HTTP-репозиторий при запуске приложения. */
     @Override public void onCreate() {
         super.onCreate();
-        getContainer().replaceRepository(new ApiTechFixRepository(BuildConfig.API_HOST, "demo"));
+        getContainer().replaceRepository(new ApiTechFixRepository(
+                BuildConfig.API_HOST, "demo", BuildConfig.DEMO_PASSWORD));
     }
 
     /**

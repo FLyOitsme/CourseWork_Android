@@ -1,0 +1,150 @@
+x-service: &service
+  build: .
+  image: techfix/backend:local
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD-SHELL", "java -cp /app Healthcheck http://localhost:$${PORT}/actuator/health"]
+    interval: 10s
+    timeout: 5s
+    start_period: 60s
+    retries: 12
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: techfix
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U techfix -d postgres"]
+      interval: 5s
+      retries: 20
+
+  auth-service:
+    <<: *service
+    ports: ["8080:8080"]
+    environment:
+      SERVICE: auth-service
+      PORT: "8080"
+      DB_URL: jdbc:postgresql://postgres:5432/techfix_auth
+      DB_USER: techfix
+      DB_PASSWORD: ${DB_PASSWORD}
+      TECHFIX_TOKEN_SECRET: ${TECHFIX_TOKEN_SECRET:?Set TECHFIX_TOKEN_SECRET in .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
+      STAFF_PASSWORD: ${STAFF_PASSWORD:?Set STAFF_PASSWORD in .env}
+
+  customer-service:
+    <<: *service
+    ports: ["8081:8081"]
+    environment:
+      SERVICE: customer-service
+      PORT: "8081"
+      DB_URL: jdbc:postgresql://postgres:5432/techfix_customer
+      DB_USER: techfix
+      DB_PASSWORD: ${DB_PASSWORD}
+      TECHFIX_TOKEN_SECRET: ${TECHFIX_TOKEN_SECRET}
+
+  catalog-service:
+    <<: *service
+    ports: ["8082:8082"]
+    environment:
+      SERVICE: catalog-service
+      PORT: "8082"
+      DB_URL: jdbc:postgresql://postgres:5432/techfix_catalog
+      DB_USER: techfix
+      DB_PASSWORD: ${DB_PASSWORD}
+
+  schedule-service:
+    <<: *service
+    ports: ["8084:8084"]
+    environment:
+      SERVICE: schedule-service
+      PORT: "8084"
+      DB_URL: jdbc:postgresql://postgres:5432/techfix_schedule
+      DB_USER: techfix
+      DB_PASSWORD: ${DB_PASSWORD}
+      TECHFIX_TOKEN_SECRET: ${TECHFIX_TOKEN_SECRET}
+
+  notification-service:
+    <<: *service
+    ports: ["8085:8085"]
+    environment:
+      SERVICE: notification-service
+      PORT: "8085"
+      DB_URL: jdbc:postgresql://postgres:5432/techfix_notification
+      DB_USER: techfix
+      DB_PASSWORD: ${DB_PASSWORD}
+      TECHFIX_TOKEN_SECRET: ${TECHFIX_TOKEN_SECRET}
+      NOTIFICATION_WEBHOOK_URL: ${NOTIFICATION_WEBHOOK_URL:-}
+      NOTIFICATION_WEBHOOK_KEY: ${NOTIFICATION_WEBHOOK_KEY:-}
+
+  request-service:
+    <<: *service
+    depends_on:
+      postgres: {condition: service_healthy}
+      customer-service: {condition: service_healthy}
+      catalog-service: {condition: service_healthy}
+      schedule-service: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+    ports: ["8083:8083"]
+    environment:
+      SERVICE: request-service
+      PORT: "8083"
+      DB_URL: jdbc:postgresql://postgres:5432/techfix_request
+      DB_USER: techfix
+      DB_PASSWORD: ${DB_PASSWORD}
+      TECHFIX_TOKEN_SECRET: ${TECHFIX_TOKEN_SECRET}
+      CUSTOMER_SERVICE_URL: http://customer-service:8081
+      CATALOG_SERVICE_URL: http://catalog-service:8082
+      SCHEDULE_SERVICE_URL: http://schedule-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
+
+  payment-service:
+    <<: *service
+    depends_on:
+      postgres: {condition: service_healthy}
+      request-service: {condition: service_healthy}
+    ports: ["8086:8086"]
+    environment:
+      SERVICE: payment-service
+      PORT: "8086"
+      DB_URL: jdbc:postgresql://postgres:5432/techfix_payment
+      DB_USER: techfix
+      DB_PASSWORD: ${DB_PASSWORD}
+      TECHFIX_TOKEN_SECRET: ${TECHFIX_TOKEN_SECRET}
+      REQUEST_SERVICE_URL: http://request-service:8083
+      PAYMENT_PROVIDER_URL: ${PAYMENT_PROVIDER_URL:-}
+      PAYMENT_PROVIDER_KEY: ${PAYMENT_PROVIDER_KEY:-}
+
+  api-gateway:
+    <<: *service
+    depends_on:
+      auth-service: {condition: service_healthy}
+      customer-service: {condition: service_healthy}
+      catalog-service: {condition: service_healthy}
+      request-service: {condition: service_healthy}
+      schedule-service: {condition: service_healthy}
+      notification-service: {condition: service_healthy}
+      payment-service: {condition: service_healthy}
+    ports: ["8079:8079"]
+    environment:
+      SERVICE: api-gateway
+      PORT: "8079"
+      AUTH_SERVICE_URL: http://auth-service:8080
+      CUSTOMER_SERVICE_URL: http://customer-service:8081
+      CATALOG_SERVICE_URL: http://catalog-service:8082
+      REQUEST_SERVICE_URL: http://request-service:8083
+      SCHEDULE_SERVICE_URL: http://schedule-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      PAYMENT_SERVICE_URL: http://payment-service:8086
+      GATEWAY_ALLOWED_ORIGINS: ${GATEWAY_ALLOWED_ORIGINS:-http://localhost:3000}
+
+volumes:
+  postgres-data:

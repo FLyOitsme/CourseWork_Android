@@ -1,1 +1,2 @@
+dependencies { implementation project(':security-common') }
 springBoot { mainClass = 'ru.techfix.request.RequestApplication' }

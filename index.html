@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Наши спецпредложения</title>
+
+<style>
+
+.tilda-promo-title {
+    width: 100%;
+    max-width: 1200px;
+    margin: 60px auto 30px;
+    font-family: Arial, sans-serif;
+    font-size: 42px;
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #000;
+}
+
+
+.tilda-promo-wrapper {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: Arial, sans-serif;
+}
+
+
+.tilda-promo-slider {
+    flex: 1 1 auto;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+}
+
+.tilda-promo-track {
+    display: flex;
+    gap: 20px;
+    transition: transform 0.4s ease;
+    will-change: transform;
+}
+
+.tilda-promo-card {
+    flex: 0 0 calc((100% - 40px) / 3);
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.tilda-promo-card img {
+    width: 100%;
+    display: block;
+    object-fit: cover;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+    -webkit-user-drag: none;
+    user-select: none;
+    pointer-events: none;
+}
+
+.tilda-promo-card:hover img {
+    transform: scale(1.02);
+    opacity: 0.9;
+}
+
+
+.tilda-promo-arrow {
+    flex: 0 0 45px;
+    width: 45px;
+    height: 45px;
+    min-width: 45px;
+    min-height: 45px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #000000;
+    font-size: 28px;
+    line-height: 45px;
+    text-align: center;
+    cursor: pointer;
+    z-index: 5;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+    box-sizing: border-box;
+}
+
+.tilda-promo-arrow:hover {
+    background: #f2f2f2;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+}
+
+
+.tilda-promo-popup {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 999999;
+    padding: 20px;
+}
+
+.tilda-promo-popup.active {
+    display: flex;
+}
+
+.tilda-promo-popup-content {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: white;
+    padding: 40px;
+    box-sizing: border-box;
+    animation: promoPopupShow 0.25s ease;
+}
+
+@keyframes promoPopupShow {
+    from { opacity: 0; transform: scale(0.9); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+.tilda-promo-popup-close {
+    position: absolute;
+    top: 12px;
+    right: 18px;
+    border: none;
+    background: none;
+    font-size: 32px;
+    cursor: pointer;
+    color: #333;
+}
+
+.tilda-promo-popup-title {
+    font-size: 26px;
+    font-weight: 700;
+    margin: 0 30px 20px 0;
+    line-height: 1.3;
+}
+
+.tilda-promo-popup-text {
+    font-size: 17px;
+    line-height: 1.6;
+    color: #444;
+}
+
+
+.tilda-promo-popup-text p {
+    margin: 0 0 14px 0;
+}
+
+.tilda-promo-popup-text p:last-child {
+    margin-bottom: 0;
+}
+
+.tilda-promo-popup-text ul {
+    margin: 0 0 14px 0;
+    padding-left: 22px;
+}
+
+.tilda-promo-popup-text li {
+    margin-bottom: 6px;
+}
+
+.tilda-promo-popup-text a {
+    color: #1e4b8f;
+    text-decoration: none;
+    border-bottom: 1px dashed #9bb9e0;
+}
+
+.tilda-promo-popup-text a:hover {
+    color: #0b2b5c;
+    border-bottom-color: #2a6fd1;
+}
+
+
+@media (max-width: 900px) {
+    .tilda-promo-card {
+        flex: 0 0 calc((100% - 20px) / 2);
+    }
+}
+
+@media (max-width: 600px) {
+    .tilda-promo-card {
+        flex: 0 0 100%;
+    }
+
+    .tilda-promo-title {
+        font-size: 22px;
+        margin: 40px auto 20px;
+    }
+
+    .tilda-promo-wrapper {
+        gap: 8px;
+    }
+
+    .tilda-promo-popup-content {
+        padding: 30px 20px;
+    }
+
+    .tilda-promo-popup-title {
+        font-size: 21px;
+    }
+
+    .tilda-promo-popup-text {
+        font-size: 15px;
+    }
+
+    .tilda-promo-arrow {
+        flex: 0 0 38px;
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+        min-height: 38px;
+        line-height: 38px;
+        font-size: 23px;
+    }
+}
+</style>
+</head>
+<body>
+
+
+
+<div class="tilda-promo-title">
+    Наши спецпредложения
+</div>
+
+<div class="tilda-promo-wrapper">
+
+    <button class="tilda-promo-arrow tilda-promo-prev">‹</button>
+
+    <div class="tilda-promo-slider">
+
+        <div class="tilda-promo-track">
+
+    <!-- 1. Новая карточка — Всероссийское первенство -->
+    <div class="tilda-promo-card"
+         data-title="Всероссийское первенство «Инжинириум МГТУ им. Н.Э. Баумана» 2027"
+         data-text="<p>🏆 <strong>СТАРТ ВСЕРОССИЙСКОГО ПЕРВЕНСТВА «ИНЖИНИРИУМ МГТУ им. Н.Э. БАУМАНА» 2027!</strong></p>
+
+        <p>Дорогие родители и юные инженеры!</p>
+
+        <p>Мы открываем новый сезон Первенства — время показать, чему научились наши ребята, проверить свои силы и побороться за звание лучших юных инженеров «Инжинириум» со всей России! 🚀</p>
+
+        <p>Первенство — это возможность выйти за рамки обычного занятия и превратить полученные знания в настоящий результат. Здесь важны не только правильные решения, но и логика, инженерное мышление, смекалка, настойчивость и желание идти до конца.</p>
+
+        <p>🌟 <strong>В этом году участников ждут 6 номинаций в двух возрастных категориях:</strong></p>
+
+        <p><strong>1–4 классы</strong><br>
+        🤖 Робототехника WeDo<br>
+        🧩 Программирование на Scratch<br>
+        🏗 3D-моделирование Tinkercad</p>
+
+        <p><strong>5–8 классы</strong><br>
+        🤖 Робототехника EV3<br>
+        🧩 Программирование на Python<br>
+        🏗 3D-моделирование Компас-3D</p>
+
+        <p>Участниками Первенства могут стать только ученики «Инжинириум», обучающиеся в филиалах в текущем 2026–2027 учебном году.</p>
+
+        <p>🏅 Сначала ребят ждут отборочные туры в своих филиалах. Лучшие участники получат возможность пройти в финал и представить свой филиал на Всероссийском финале Первенства в Москве 12-13 мая 2027 года!</p>
+
+        <p>А там — новые испытания, сильнейшие участники со всей сети, настоящая атмосфера инженерного соревнования и, конечно, торжественная церемония награждения и ценные призы для победителей! 🎉</p>
+
+        <p>Первенство — это не только про победу. Это опыт, который помогает ребёнку увидеть: «Я умею. Я могу. Я готов попробовать свои силы среди лучших». 💛</p>
+
+        <p>📌 <strong>Регистрация участников уже открыта!</strong><br>
+        👉🏼 Для участия в отборочном этапе необходимо заполнить форму:</p>
+
+        <p><a href='https://forms.gle/kZsBoRyinao8bMhm7' class='tilda-promo-btn' target='_blank' rel='noopener'>Зарегистрироваться</a></p>
+
+        <p>❗️ Заявки принимаются до 30 ноября 2026 года. Период проведения отборочных испытаний с 1 декабря по 31 января.<br>
+        ❗️ Допускается участие в финале только по одному направлению.</p>
+
+        <p>С Положением о Первенстве 2027 можно ознакомиться на <a href='https://inginirium.ru/first/' target='_blank' rel='noopener'>сайте</a>.</p>
+
+        <p>Возможно, именно с этого отборочного тура начнётся история большой победы вашего юного инженера. 🚀</p>
+
+        <p>«Инжинириум МГТУ им. Н.Э. Баумана» — растим инженеров, которые не боятся сложных задач!</p>">
+                <img src="https://lh3.googleusercontent.com/d/13s7xDtDDj7tV5sslqxQmJvrnv6Yg7_8b=w1920-h1080" alt="Всероссийское первенство Инжинириум 2027">
+            </div>
+
+            <!-- 2. Бывшая вторая карточка -->
+            <div class="tilda-promo-card" data-no-popup>
+                <img src="https://lh3.googleusercontent.com/d/1Ci8vanLF4HHVcREDvPdzl975I22DLAEV=w1920-h1080" alt="">
+            </div>
+
+            <!-- 3. Бывшая первая карточка — теперь третья -->
+            <div class="tilda-promo-card" data-no-popup>
+                <img src="https://lh3.googleusercontent.com/d/1RSyfZRDVc8ttao9xFt9-XfZZxzOJPtu0=w1920-h1080" alt="">
+            </div>
+
+            <!-- 4. Карточка ОГЭ/ЕГЭ -->
+            <div class="tilda-promo-card"
+                data-title="Годовые курсы подготовки к ОГЭ и ЕГЭ в МГТУ им. Н.Э. Баумана"
+                data-text="<p>Приглашаем школьников 8–11 классов на годовые курсы подготовки к ОГЭ и ЕГЭ в МГТУ им. Н.Э. Баумана.</p>
+
+        <p>Ребёнок занимается в «Инжинириум МГТУ им. Н.Э. Баумана» и уже интересуется технологиями, точными науками и инженерией? Следующий этап образовательного пути — системная подготовка к ОГЭ и ЕГЭ.</p>
+
+        <p>Для школьников 8–11 классов МГТУ им. Н.Э. Баумана проводит годовые курсы подготовки к экзаменам по математике, физике, информатике и русскому языку.</p>
+
+        <p>Курсы подготовки к экзаменам — часть образовательной экосистемы МГТУ им. Н.Э. Баумана, как и наш центр «Инжинириум». Наша система помогает ученику последовательно развиваться внутри университета: от интереса к инженерии до подготовки к экзаменам и поступления в вуз.</p>
+
+        <p><strong>На годовых курсах школьники:</strong></p>
+        <ul>
+            <li>Системно готовятся к ОГЭ и ЕГЭ и проходят все основные темы экзамена</li>
+            <li>Учатся работать с типовыми заданиями и форматом экзамена</li>
+            <li>Занимаются с преподавателями МГТУ им. Н.Э. Баумана и погружаются в образовательную среду университета</li>
+        </ul>
+
+        <p>Подготовку можно проходить очно в МГТУ им. Н.Э. Баумана или онлайн.</p>
+
+        <p>Если ваш ребёнок учится в 8–11 классе и уже задумывается о дальнейшем образовании, приглашаем познакомиться с программами годовых курсов МГТУ им. Н.Э. Баумана.</p>
+
+        <p>Оставьте заявку на сайте, чтобы узнать больше о подготовке к ОГЭ и ЕГЭ.</p>
+
+        <p><a href='https://clck.ru/3VxaWg' class='tilda-promo-btn' target='_blank' rel='noopener'>Оставить заявку</a></p>">
+                <img src="https://lh3.googleusercontent.com/d/1pUy39fBxnB6mEeFtb3FLzVrcfKfwy7Y3=w1920-h1080" alt="Подготовка к ОГЭ и ЕГЭ в МГТУ им. Н.Э. Баумана">
+            </div>
+
+</div>
+
+    </div>
+
+    <button class="tilda-promo-arrow tilda-promo-next">›</button>
+
+</div>
+
+
+<div class="tilda-promo-popup">
+    <div class="tilda-promo-popup-content">
+        <button class="tilda-promo-popup-close">×</button>
+        <h2 class="tilda-promo-popup-title"></h2>
+        <div class="tilda-promo-popup-text"></div>
+    </div>
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const slider = document.querySelector(".tilda-promo-slider");
+    const track = slider.querySelector(".tilda-promo-track");
+    const cards = slider.querySelectorAll(".tilda-promo-card");
+
+    const prev = document.querySelector(".tilda-promo-prev");
+    const next = document.querySelector(".tilda-promo-next");
+
+    const popup = document.querySelector(".tilda-promo-popup");
+    const popupTitle = popup.querySelector(".tilda-promo-popup-title");
+    const popupText = popup.querySelector(".tilda-promo-popup-text");
+    const popupClose = popup.querySelector(".tilda-promo-popup-close");
+
+    let currentIndex = 0;
+    let isSwiping = false;
+
+    function getVisibleCards() {
+        if (window.innerWidth <= 600) return 1;
+        if (window.innerWidth <= 900) return 2;
+        return 3;
+    }
+
+    function getMaxIndex() {
+        return Math.max(0, cards.length - getVisibleCards());
+    }
+
+    function getGap() {
+        return 20;
+    }
+
+    function updateSlider() {
+        const cardWidth = cards[0].offsetWidth;
+        const gap = getGap();
+
+        track.style.transform =
+            "translateX(-" + (currentIndex * (cardWidth + gap)) + "px)";
+    }
+
+    next.addEventListener("click", function () {
+        const maxIndex = getMaxIndex();
+        currentIndex = (currentIndex < maxIndex) ? currentIndex + 1 : 0;
+        updateSlider();
+    });
+
+    prev.addEventListener("click", function () {
+        const maxIndex = getMaxIndex();
+        currentIndex = (currentIndex > 0) ? currentIndex - 1 : maxIndex;
+        updateSlider();
+    });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchEndX = 0;
+    let touchEndY = 0;
+
+    const SWIPE_THRESHOLD = 40;
+
+    slider.addEventListener("touchstart", function (e) {
+        touchStartX = e.changedTouches[0].screenX;
+        touchStartY = e.changedTouches[0].screenY;
+        isSwiping = false;
+    }, { passive: true });
+
+    slider.addEventListener("touchmove", function (e) {
+        const currentX = e.changedTouches[0].screenX;
+        const currentY = e.changedTouches[0].screenY;
+
+        if (Math.abs(currentX - touchStartX) > Math.abs(currentY - touchStartY)) {
+            isSwiping = true;
+        }
+    }, { passive: true });
+
+    slider.addEventListener("touchend", function (e) {
+        touchEndX = e.changedTouches[0].screenX;
+        touchEndY = e.changedTouches[0].screenY;
+
+        if (!isSwiping) return;
+
+        const dx = touchEndX - touchStartX;
+        const dy = touchEndY - touchStartY;
+
+        if (Math.abs(dx) < SWIPE_THRESHOLD) return;
+        if (Math.abs(dx) < Math.abs(dy)) return;
+
+        const maxIndex = getMaxIndex();
+
+        if (dx < 0) {
+            currentIndex = (currentIndex < maxIndex) ? currentIndex + 1 : 0;
+        } else {
+            currentIndex = (currentIndex > 0) ? currentIndex - 1 : maxIndex;
+        }
+
+        updateSlider();
+    }, { passive: true });
+
+    cards.forEach(function (card) {
+        card.addEventListener("click", function (e) {
+            if (isSwiping) {
+                isSwiping = false;
+                return;
+            }
+
+            if (card.hasAttribute("data-no-popup") || !card.getAttribute("data-title")) {
+                return;
+            }
+
+            popupTitle.textContent = card.getAttribute("data-title");
+            popupText.innerHTML = card.getAttribute("data-text");
+            popup.classList.add("active");
+            document.body.style.overflow = "hidden";
+        });
+    });
+
+    function closePopup() {
+        popup.classList.remove("active");
+        document.body.style.overflow = "";
+    }
+
+    popupClose.addEventListener("click", closePopup);
+
+    popup.addEventListener("click", function (e) {
+        if (e.target === popup) closePopup();
+    });
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closePopup();
+    });
+
+    window.addEventListener("resize", function () {
+        currentIndex = Math.min(currentIndex, getMaxIndex());
+        updateSlider();
+    });
+
+    updateSlider();
+
+});
+</script>
+
+</body>
+</html>

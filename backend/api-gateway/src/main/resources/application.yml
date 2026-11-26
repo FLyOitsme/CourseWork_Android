@@ -1,0 +1,19 @@
+server:
+  port: ${PORT:8079}
+spring:
+  application:
+    name: api-gateway
+techfix:
+  auth-url: ${AUTH_SERVICE_URL:http://localhost:8080}
+  customer-url: ${CUSTOMER_SERVICE_URL:http://localhost:8081}
+  catalog-url: ${CATALOG_SERVICE_URL:http://localhost:8082}
+  request-url: ${REQUEST_SERVICE_URL:http://localhost:8083}
+  schedule-url: ${SCHEDULE_SERVICE_URL:http://localhost:8084}
+  notification-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
+  payment-url: ${PAYMENT_SERVICE_URL:http://localhost:8086}
+  allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:3000}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
