@@ -26,6 +26,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import ru.techfix.security.AccessControl;
 import ru.techfix.security.TokenCodec;
 
+/** Управляет профилями клиентов и принадлежащими им устройствами. */
 @RestController
 @RequestMapping("/api/v1/customers")
 public class CustomerController {
@@ -33,18 +34,29 @@ public class CustomerController {
     private final DeviceRepository devices;
     private final AccessControl access;
 
+    /** Подключает хранилища и проверку прав доступа. */
     CustomerController(CustomerRepository customers, DeviceRepository devices, AccessControl access) {
         this.customers = customers;
         this.devices = devices;
         this.access = access;
     }
 
+    /**
+     * Возвращает профиль владельцу, сотруднику или внутреннему сервису.
+     * @param customerId идентификатор клиента
+     * @return данные профиля
+     */
     @GetMapping("/{customerId}")
     public CustomerView customer(@PathVariable String customerId) {
         access.requireOwnerOrStaff(customerId);
         return view(findCustomer(customerId));
     }
 
+    /**
+     * Создаёт профиль с идентификатором из токена клиента.
+     * @param input данные нового профиля
+     * @return ответ HTTP 201 с созданным профилем
+     */
     @PostMapping
     public ResponseEntity<CustomerView> createCustomer(@Valid @RequestBody NewCustomer input) {
         String id = access.require(TokenCodec.Role.CUSTOMER).subject();
@@ -58,6 +70,11 @@ public class CustomerController {
         return ResponseEntity.created(URI.create("/api/v1/customers/" + saved.id)).body(view(saved));
     }
 
+    /**
+     * Возвращает устройства указанного клиента по названию модели.
+     * @param customerId идентификатор владельца
+     * @return список его устройств
+     */
     @GetMapping("/{customerId}/devices")
     public List<DeviceView> devices(@PathVariable String customerId) {
         access.requireOwnerOrStaff(customerId);
@@ -65,6 +82,12 @@ public class CustomerController {
         return devices.findByCustomerIdOrderByModelAsc(customerId).stream().map(CustomerController::view).toList();
     }
 
+    /**
+     * Возвращает устройство только в пределах профиля его владельца.
+     * @param customerId идентификатор владельца
+     * @param deviceId идентификатор устройства
+     * @return найденное устройство
+     */
     @GetMapping("/{customerId}/devices/{deviceId}")
     public DeviceView device(@PathVariable String customerId, @PathVariable String deviceId) {
         access.requireOwnerOrStaff(customerId);
@@ -73,6 +96,12 @@ public class CustomerController {
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Device not found")));
     }
 
+    /**
+     * Добавляет устройство к существующему профилю клиента.
+     * @param customerId идентификатор владельца
+     * @param input модель, серийный номер и признак основного устройства
+     * @return HTTP 201 и сохранённое устройство
+     */
     @PostMapping("/{customerId}/devices")
     public ResponseEntity<DeviceView> createDevice(@PathVariable String customerId,
             @Valid @RequestBody NewDevice input) {
@@ -84,25 +113,57 @@ public class CustomerController {
                 .body(view(saved));
     }
 
+    /** Находит профиль или возвращает HTTP 404. */
     private CustomerEntity findCustomer(String id) {
         return customers.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Customer not found"));
     }
 
+    /** Создаёт ответ API из сущности клиента. */
     private static CustomerView view(CustomerEntity value) {
         return new CustomerView(value.id, value.name, value.phone, value.clientSince, value.balance);
     }
 
+    /** Создаёт ответ API из сущности устройства. */
     private static DeviceView view(DeviceEntity value) {
         return new DeviceView(value.id, value.customerId, value.model, value.serial, value.primaryDevice);
     }
 
+    /**
+     * Сведения о клиенте, доступные в API.
+     * @param id идентификатор клиента
+     * @param name отображаемое имя
+     * @param phone контактный телефон
+     * @param clientSince год начала обслуживания
+     * @param balance бонусный баланс
+     */
     public record CustomerView(String id, String name, String phone, int clientSince, int balance) {}
+    /**
+     * Устройство с признаком основного устройства.
+     * @param id идентификатор устройства
+     * @param customerId идентификатор владельца
+     * @param model название модели
+     * @param serial серийный номер
+     * @param primary признак основного устройства
+     */
     public record DeviceView(String id, String customerId, String model, String serial, boolean primary) {}
+    /**
+     * Данные для создания профиля клиента.
+     * @param name имя клиента
+     * @param phone контактный телефон
+     * @param clientSince год начала обслуживания
+     */
     public record NewCustomer(@NotBlank String name, @NotBlank String phone, @Min(2000) int clientSince) {}
+    /**
+     * Данные для добавления устройства.
+     * @param model название модели
+     * @param serial серийный номер
+     * @param primary признак основного устройства
+     */
     public record NewDevice(@NotBlank String model, @NotBlank String serial, boolean primary) {}
 }
 
+/** Профиль клиента в базе данных. */
 @Entity @Table(name = "customers")
 class CustomerEntity {
     @Id String id;
@@ -117,6 +178,7 @@ class CustomerEntity {
     }
 }
 
+/** Устройство, привязанное к профилю клиента. */
 @Entity @Table(name = "devices")
 class DeviceEntity {
     @Id String id;
@@ -131,14 +193,18 @@ class DeviceEntity {
     }
 }
 
+/** Операции чтения и сохранения профилей. */
 interface CustomerRepository extends JpaRepository<CustomerEntity, String> {}
+/** Запросы устройств с ограничением по владельцу. */
 interface DeviceRepository extends JpaRepository<DeviceEntity, String> {
     List<DeviceEntity> findByCustomerIdOrderByModelAsc(String customerId);
     java.util.Optional<DeviceEntity> findByIdAndCustomerId(String id, String customerId);
 }
 
+/** Добавляет демонстрационный профиль и устройства, если их ещё нет. */
 @org.springframework.context.annotation.Configuration
 class CustomerSeed {
+    /** Создаёт стартовые данные без замены существующих записей. */
     @Bean CommandLineRunner seedCustomers(CustomerRepository customers, DeviceRepository devices) {
         return args -> {
             if (!customers.existsById("demo")) {

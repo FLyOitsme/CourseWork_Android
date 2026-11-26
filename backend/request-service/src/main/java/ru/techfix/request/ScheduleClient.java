@@ -11,11 +11,13 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 import ru.techfix.security.TokenCodec;
 
+/** Отправляет команды бронирования в сервис расписания. */
 @Component
 class ScheduleClient {
     private final RestClient client;
     private final TokenCodec tokens;
 
+    /** Настраивает HTTP-клиент расписания и подпись служебных токенов. */
     ScheduleClient(@Value("${techfix.schedule-url}") String url,
             @Value("${techfix.token-secret}") String secret) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -24,6 +26,10 @@ class ScheduleClient {
         tokens = new TokenCodec(secret);
     }
 
+    /**
+     * Бронирует интервал для заявки.
+     * @throws ResponseStatusException с HTTP 409 для занятого интервала
+     */
     void reserve(String requestId, String branchId, OffsetDateTime visitAt) {
         try {
             client.post().uri("/api/v1/schedule/reservations")
@@ -38,6 +44,7 @@ class ScheduleClient {
         }
     }
 
+    /** Освобождает интервал при отмене заявки или компенсации ошибки. */
     void release(String requestId) {
         try {
             client.delete().uri("/api/v1/schedule/reservations/{id}", requestId)
@@ -48,6 +55,8 @@ class ScheduleClient {
         }
     }
 
+    /** Выдаёт короткий токен роли внутреннего сервиса. */
     private String serviceToken() { return tokens.issue("request-service", TokenCodec.Role.SERVICE, 60); }
+    /** Данные команды бронирования для API расписания. */
     private record Reservation(String requestId, String branchId, OffsetDateTime visitAt) {}
 }

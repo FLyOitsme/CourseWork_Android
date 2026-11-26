@@ -27,16 +27,23 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import ru.techfix.security.AccessControl;
 import ru.techfix.security.TokenCodec;
 
+/** Принимает события заявок и выдаёт уведомления их владельцу. */
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class NotificationController {
     private final NotificationRepository notifications;
     private final AccessControl access;
 
+    /** Подключает хранилище уведомлений и проверку доступа. */
     NotificationController(NotificationRepository notifications, AccessControl access) {
         this.notifications = notifications; this.access = access;
     }
 
+    /**
+     * Сохраняет событие от внутреннего сервиса с защитой от повторной отправки.
+     * @param input идентификатор события, адресат и текст
+     * @return сохранённое уведомление
+     */
     @PostMapping
     public NotificationView enqueue(@Valid @RequestBody NewNotification input) {
         access.require(TokenCodec.Role.SERVICE);
@@ -50,6 +57,11 @@ public class NotificationController {
                 input.requestId(), input.type(), input.message())));
     }
 
+    /**
+     * Возвращает уведомления клиента от новых к старым.
+     * @param customerId идентификатор владельца уведомлений
+     * @return сохранённые уведомления клиента
+     */
     @GetMapping
     public List<NotificationView> list(@RequestParam String customerId) {
         access.requireOwnerOrStaff(customerId);
@@ -57,19 +69,40 @@ public class NotificationController {
                 .map(NotificationController::view).toList();
     }
 
+    /** Создаёт ответ API из сохранённого уведомления. */
     private static NotificationView view(Notification n) {
         return new NotificationView(n.id, n.requestId, n.type, n.message, n.status,
                 n.attempts, n.createdAt);
     }
 
+    /**
+     * Проверяемое событие для добавления в очередь доставки.
+     * @param id уникальный идентификатор события для идемпотентности
+     * @param customerId идентификатор адресата
+     * @param requestId идентификатор заявки
+     * @param type тип события, например {@code CONFIRMED}
+     * @param message текст уведомления
+     */
     public record NewNotification(@NotBlank String id, @NotBlank String customerId,
             @NotBlank String requestId, @NotBlank String type, @NotBlank String message) {}
+    /**
+     * Уведомление со статусом и числом неудачных попыток доставки.
+     * @param id идентификатор события
+     * @param requestId связанная заявка
+     * @param type тип изменения заявки
+     * @param message текст для клиента
+     * @param status состояние внешней доставки
+     * @param attempts число неудачных попыток
+     * @param createdAt время получения события
+     */
     public record NotificationView(String id, String requestId, String type, String message,
             DeliveryStatus status, int attempts, OffsetDateTime createdAt) {}
 }
 
+/** Состояние внешней доставки уведомления. */
 enum DeliveryStatus { PENDING, DELIVERED }
 
+/** Уведомление, сохранённое до успешной доставки. */
 @Entity @Table(name = "notifications")
 class Notification {
     @Id String id;
@@ -89,11 +122,13 @@ class Notification {
     }
 }
 
+/** Запросы уведомлений клиента и очереди повторной доставки. */
 interface NotificationRepository extends JpaRepository<Notification, String> {
     List<Notification> findByCustomerIdOrderByCreatedAtDesc(String customerId);
     List<Notification> findByStatusAndNextAttemptAtBefore(DeliveryStatus status, OffsetDateTime before);
 }
 
+/** Отправляет ожидающие уведомления на настроенный webhook. */
 @Component
 class NotificationDispatcher {
     private final NotificationRepository notifications;
@@ -101,6 +136,7 @@ class NotificationDispatcher {
     private final String webhookKey;
     private final RestClient client;
 
+    /** Настраивает адрес и ключ webhook; пустой адрес включает локальный режим. */
     NotificationDispatcher(NotificationRepository notifications,
             @Value("${techfix.webhook-url:}") String webhookUrl,
             @Value("${techfix.webhook-key:}") String webhookKey) {
@@ -110,6 +146,7 @@ class NotificationDispatcher {
         this.client = RestClient.builder().requestFactory(factory).build();
     }
 
+    /** Доставляет готовые уведомления или назначает повтор с растущей задержкой. */
     @Scheduled(fixedDelayString = "${techfix.dispatch-delay-ms:5000}")
     void dispatch() {
         for (Notification n : notifications.findByStatusAndNextAttemptAtBefore(
@@ -129,5 +166,6 @@ class NotificationDispatcher {
         }
     }
 
+    /** Тело HTTP-запроса внешней доставки. */
     private record Delivery(String id, String customerId, String requestId, String type, String message) {}
 }

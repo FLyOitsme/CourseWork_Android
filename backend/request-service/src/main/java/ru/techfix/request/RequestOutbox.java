@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import ru.techfix.security.TokenCodec;
 
+/** Событие, которое должно быть доставлено после сохранения заявки. */
 @Entity @Table(name = "request_outbox")
 class RequestOutbox {
     @Id String id;
@@ -35,12 +36,15 @@ class RequestOutbox {
     }
 }
 
+/** Тип фоновой операции над заявкой. */
 enum OutboxKind { NOTIFY, RELEASE_SLOT }
 
+/** Выбирает события, время повторной попытки которых наступило. */
 interface RequestOutboxRepository extends JpaRepository<RequestOutbox, String> {
     List<RequestOutbox> findByNextAttemptAtBefore(OffsetDateTime before);
 }
 
+/** Доставляет уведомления и освобождает бронь с повторными попытками. */
 @Component
 class RequestOutboxDispatcher {
     private final RequestOutboxRepository outbox;
@@ -48,6 +52,7 @@ class RequestOutboxDispatcher {
     private final RestClient notifications;
     private final TokenCodec tokens;
 
+    /** Настраивает очередь, расписание и HTTP-клиент уведомлений. */
     RequestOutboxDispatcher(RequestOutboxRepository outbox, ScheduleClient schedule,
             @Value("${techfix.notification-url}") String notificationUrl,
             @Value("${techfix.token-secret}") String secret) {
@@ -57,6 +62,7 @@ class RequestOutboxDispatcher {
         notifications = RestClient.builder().baseUrl(notificationUrl).requestFactory(factory).build();
     }
 
+    /** Обрабатывает готовые события и переносит неудачные на следующую попытку. */
     @Scheduled(fixedDelayString = "${techfix.outbox-delay-ms:5000}")
     void dispatch() {
         for (RequestOutbox event : outbox.findByNextAttemptAtBefore(OffsetDateTime.now().plusNanos(1))) {
@@ -77,6 +83,7 @@ class RequestOutboxDispatcher {
         }
     }
 
+    /** Тело события для сервиса уведомлений. */
     private record NotificationEvent(String id, String customerId, String requestId,
             String type, String message) {}
 }

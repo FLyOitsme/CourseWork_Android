@@ -16,12 +16,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+/** Направляет запросы API в соответствующие backend-сервисы. */
 @RestController
 public class GatewayController {
     private final Map<String, String> targets;
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3)).build();
 
+    /** Создаёт фиксированную таблицу маршрутов по первому сегменту API-пути. */
     GatewayController(@Value("${techfix.auth-url}") String auth,
             @Value("${techfix.customer-url}") String customer,
             @Value("${techfix.catalog-url}") String catalog,
@@ -34,6 +36,11 @@ public class GatewayController {
                 "notifications", notification, "payments", payment);
     }
 
+    /**
+     * Передаёт метод, тело и заголовок авторизации в выбранный сервис.
+     * @param incoming входящий HTTP-запрос
+     * @return статус, тело и значимые заголовки ответа сервиса
+     */
     @RequestMapping("/api/v1/**")
     ResponseEntity<byte[]> forward(HttpServletRequest incoming) {
         String path = incoming.getRequestURI();

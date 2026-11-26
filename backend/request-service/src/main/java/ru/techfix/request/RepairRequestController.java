@@ -34,6 +34,7 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import ru.techfix.security.AccessControl;
 import ru.techfix.security.TokenCodec;
 
+/** Создаёт заявки, выдаёт их клиенту и управляет переходами статусов. */
 @RestController
 @RequestMapping("/api/v1/requests")
 public class RepairRequestController {
@@ -43,12 +44,19 @@ public class RepairRequestController {
     private final ScheduleClient schedule;
     private final RequestOutboxRepository outbox;
 
+    /** Подключает хранилище, справочники, расписание и очередь событий. */
     RepairRequestController(RepairRequestRepository requests, ReferenceClient references,
             AccessControl access, ScheduleClient schedule, RequestOutboxRepository outbox) {
         this.requests = requests; this.references = references; this.access = access;
         this.schedule = schedule; this.outbox = outbox;
     }
 
+    /**
+     * Проверяет ссылки, резервирует интервал и сохраняет подтверждённую заявку.
+     * При ошибке сохранения пытается освободить созданную бронь.
+     * @param input устройство, услуга, филиал и время визита
+     * @return HTTP 201 и созданная заявка
+     */
     @PostMapping
     @Transactional
     public ResponseEntity<RequestView> create(@Valid @RequestBody NewRequest input) {
@@ -73,6 +81,11 @@ public class RepairRequestController {
         return ResponseEntity.created(URI.create("/api/v1/requests/" + saved.id)).body(view(saved));
     }
 
+    /**
+     * Возвращает заявки клиента от новых к старым.
+     * @param customerId идентификатор владельца заявок
+     * @return список принадлежащих ему заявок
+     */
     @GetMapping
     public List<RequestView> list(@RequestParam String customerId) {
         access.requireOwnerOrStaff(customerId);
@@ -81,6 +94,11 @@ public class RepairRequestController {
                 .map(RepairRequestController::view).toList();
     }
 
+    /**
+     * Возвращает последнюю заявку в работе или HTTP 204.
+     * @param customerId идентификатор владельца заявок
+     * @return активная заявка либо пустой ответ
+     */
     @GetMapping("/active")
     public ResponseEntity<RequestView> active(@RequestParam String customerId) {
         access.requireOwnerOrStaff(customerId);
@@ -90,6 +108,11 @@ public class RepairRequestController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /**
+     * Возвращает заявку после проверки доступа к данным её владельца.
+     * @param id идентификатор заявки
+     * @return данные найденной заявки
+     */
     @GetMapping("/{id}")
     public RequestView get(@PathVariable String id) {
         RepairRequestEntity value = find(id);
@@ -97,6 +120,13 @@ public class RepairRequestController {
         return view(value);
     }
 
+    /**
+     * Применяет допустимый переход статуса и записывает события в outbox.
+     * Отмена заявки также ставит освобождение брони в очередь.
+     * @param id идентификатор заявки
+     * @param input целевой статус
+     * @return обновлённая заявка
+     */
     @PatchMapping("/{id}/status")
     @Transactional
     public RequestView changeStatus(@PathVariable String id, @Valid @RequestBody StatusChange input) {
@@ -124,29 +154,62 @@ public class RepairRequestController {
         return updated;
     }
 
+    /** Находит заявку или возвращает HTTP 404. */
     private RepairRequestEntity find(String id) {
         return requests.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Request not found"));
     }
 
+    /** Формирует снимок заявки для API. */
     private static RequestView view(RepairRequestEntity value) {
         return new RequestView(value.id, value.customerId, value.deviceId, value.deviceModel,
                 value.serviceId, value.serviceName, value.branchId, value.branchName,
                 value.visitAt, value.note, value.status, value.createdAt, value.closedAt);
     }
 
+    /**
+     * Проверяемые данные записи на ремонт.
+     * @param customerId клиент, который делает запись
+     * @param deviceId принадлежащее ему устройство
+     * @param serviceId выбранная услуга
+     * @param branchId выбранный филиал
+     * @param visitAt будущее время визита с часовым поясом
+     * @param note необязательный комментарий длиной до 1000 символов
+     */
     public record NewRequest(@NotBlank String customerId, @NotBlank String deviceId,
             @NotBlank String serviceId, @NotBlank String branchId,
             @NotNull @Future OffsetDateTime visitAt, @Size(max = 1000) String note) {}
+    /**
+     * Новый статус заявки, заданный сотрудником.
+     * @param status целевое состояние
+     */
     public record StatusChange(@NotNull RequestStatus status) {}
+    /**
+     * Данные заявки, включая названия справочников на момент записи.
+     * @param id идентификатор заявки
+     * @param customerId владелец заявки
+     * @param deviceId идентификатор устройства
+     * @param deviceModel модель устройства на момент записи
+     * @param serviceId идентификатор услуги
+     * @param serviceName название услуги на момент записи
+     * @param branchId идентификатор филиала
+     * @param branchName название филиала на момент записи
+     * @param visitAt время назначенного визита
+     * @param note комментарий клиента
+     * @param status текущее состояние заявки
+     * @param createdAt время создания заявки
+     * @param closedAt время завершения или отмены; {@code null} для открытой заявки
+     */
     public record RequestView(String id, String customerId, String deviceId, String deviceModel,
             String serviceId, String serviceName, String branchId, String branchName,
             OffsetDateTime visitAt, String note, RequestStatus status,
             OffsetDateTime createdAt, OffsetDateTime closedAt) {}
 }
 
+/** Допустимые состояния заявки. */
 enum RequestStatus { CONFIRMED, IN_PROGRESS, DONE, CANCELLED }
 
+/** Заявка с версией для обнаружения конкурентных изменений. */
 @Entity @Table(name = "repair_requests")
 class RepairRequestEntity {
     @Id String id;
@@ -175,6 +238,7 @@ class RepairRequestEntity {
     }
 }
 
+/** Запросы списка и активной заявки по владельцу. */
 interface RepairRequestRepository extends JpaRepository<RepairRequestEntity, String> {
     List<RepairRequestEntity> findByCustomerIdOrderByCreatedAtDesc(String customerId);
     java.util.Optional<RepairRequestEntity> findFirstByCustomerIdAndStatusOrderByCreatedAtDesc(

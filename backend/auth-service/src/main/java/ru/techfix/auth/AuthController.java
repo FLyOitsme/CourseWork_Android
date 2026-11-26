@@ -26,17 +26,24 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import ru.techfix.security.TokenCodec;
 
+/** Предоставляет регистрацию и вход с выдачей подписанного токена. */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AccountRepository accounts;
     private final TokenCodec tokens;
 
+    /** Настраивает хранилище учётных записей и подпись токенов. */
     AuthController(AccountRepository accounts, @Value("${techfix.token-secret}") String secret) {
         this.accounts = accounts;
         this.tokens = new TokenCodec(secret);
     }
 
+    /**
+     * Регистрирует клиента с уникальным телефоном и хешированным паролем.
+     * @param input телефон и пароль нового клиента
+     * @return идентификатор, роль и токен зарегистрированного клиента
+     */
     @PostMapping("/register")
     public AuthView register(@Valid @RequestBody Credentials input) {
         if (accounts.existsByPhone(input.phone())) throw new ResponseStatusException(HttpStatus.CONFLICT);
@@ -47,6 +54,11 @@ public class AuthController {
         return view(account);
     }
 
+    /**
+     * Проверяет пароль и выдаёт токен на один час.
+     * @param input телефон и пароль учётной записи
+     * @return данные входа и токен доступа
+     */
     @PostMapping("/login")
     public AuthView login(@Valid @RequestBody Credentials input) {
         Account account = accounts.findByPhone(input.phone()).orElse(null);
@@ -55,15 +67,29 @@ public class AuthController {
         return view(account);
     }
 
+    /** Формирует ответ с токеном для найденной учётной записи. */
     private AuthView view(Account account) {
         return new AuthView(account.id, account.role,
                 tokens.issue(account.id, account.role, 3600), 3600);
     }
 
+    /**
+     * Проверяемые данные регистрации или входа.
+     * @param phone телефон, который служит логином
+     * @param password пароль длиной не менее восьми символов
+     */
     public record Credentials(@NotBlank String phone, @NotBlank @Size(min = 8) String password) {}
+    /**
+     * Результат успешной регистрации или входа.
+     * @param customerId идентификатор учётной записи
+     * @param role роль клиента или сотрудника
+     * @param accessToken подписанный токен для заголовка Bearer
+     * @param expiresIn срок действия токена в секундах
+     */
     public record AuthView(String customerId, TokenCodec.Role role, String accessToken, long expiresIn) {}
 }
 
+/** Учётная запись с сохранённым хешем пароля и ролью. */
 @Entity @Table(name = "accounts")
 class Account {
     @Id String id;
@@ -76,15 +102,22 @@ class Account {
     }
 }
 
+/** Операции поиска учётной записи по телефону. */
 interface AccountRepository extends JpaRepository<Account, String> {
     java.util.Optional<Account> findByPhone(String phone);
     boolean existsByPhone(String phone);
 }
 
+/** Создаёт и проверяет хеш пароля PBKDF2 с индивидуальной солью. */
 final class Passwords {
     private static final SecureRandom RANDOM = new SecureRandom();
     private Passwords() {}
 
+    /**
+     * Создаёт соль и хеш для хранения вместо исходного пароля.
+     * @param password исходный пароль
+     * @return соль и хеш в строковом формате
+     */
     static String hash(String password) {
         byte[] salt = new byte[16];
         RANDOM.nextBytes(salt);
@@ -92,6 +125,12 @@ final class Passwords {
                 Base64.getEncoder().encodeToString(derive(password, salt));
     }
 
+    /**
+     * Сравнивает введённый пароль с сохранённым хешем.
+     * @param password введённый пароль
+     * @param encoded сохранённая соль и хеш
+     * @return {@code true}, если пароль совпал
+     */
     static boolean matches(String password, String encoded) {
         try {
             String[] parts = encoded.split(":", -1);
@@ -102,6 +141,7 @@ final class Passwords {
         } catch (IllegalArgumentException error) { return false; }
     }
 
+    /** Вычисляет PBKDF2-HMAC-SHA256 с заданной солью. */
     private static byte[] derive(String password, byte[] salt) {
         PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, 120_000, 256);
         try { return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded(); }
@@ -110,8 +150,10 @@ final class Passwords {
     }
 }
 
+/** Добавляет демонстрационного клиента и сотрудника при первом запуске. */
 @org.springframework.context.annotation.Configuration
 class AuthSeed {
+    /** Создаёт стартовые записи, не заменяя уже сохранённые пароли. */
     @Bean CommandLineRunner seedAccounts(AccountRepository accounts,
             @Value("${techfix.demo-password}") String demoPassword,
             @Value("${techfix.staff-password}") String staffPassword) {

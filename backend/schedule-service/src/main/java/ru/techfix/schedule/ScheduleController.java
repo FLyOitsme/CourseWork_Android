@@ -31,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ru.techfix.security.AccessControl;
 import ru.techfix.security.TokenCodec;
 
+/** Показывает свободные интервалы и резервирует время мастера. */
 @RestController
 @RequestMapping("/api/v1/schedule")
 public class ScheduleController {
@@ -41,12 +42,19 @@ public class ScheduleController {
     private final AccessControl access;
     private final ZoneId zone;
 
+    /** Настраивает хранилища, доступ и часовой пояс расписания. */
     ScheduleController(MasterRepository masters, ReservationRepository reservations,
             AccessControl access, @Value("${techfix.schedule-zone:Europe/Moscow}") String zone) {
         this.masters = masters; this.reservations = reservations;
         this.access = access; this.zone = ZoneId.of(zone);
     }
 
+    /**
+     * Показывает занятость интервалов филиала на дату в ближайшие семь дней.
+     * @param branchId идентификатор филиала
+     * @param date дата визита в часовом поясе расписания
+     * @return интервалы с признаком доступности
+     */
     @GetMapping("/slots")
     public List<SlotView> slots(@RequestParam String branchId, @RequestParam LocalDate date) {
         Master master = masters.findByBranchId(branchId).orElseThrow(() ->
@@ -60,6 +68,12 @@ public class ScheduleController {
         }).toList();
     }
 
+    /**
+     * Резервирует свободный интервал для заявки от внутреннего сервиса.
+     * Повтор команды с тем же идентификатором заявки возвращает существующую бронь.
+     * @param input идентификатор заявки, филиал и время визита
+     * @return созданная или уже существующая бронь
+     */
     @PostMapping("/reservations")
     public ResponseEntity<ReservationView> reserve(@Valid @RequestBody NewReservation input) {
         access.require(TokenCodec.Role.SERVICE);
@@ -83,6 +97,11 @@ public class ScheduleController {
         }
     }
 
+    /**
+     * Освобождает бронь заявки; повторное удаление тоже возвращает HTTP 204.
+     * @param requestId идентификатор заявки, для которой удаляется бронь
+     * @return пустой ответ HTTP 204
+     */
     @DeleteMapping("/reservations/{requestId}")
     public ResponseEntity<Void> release(@PathVariable String requestId) {
         access.require(TokenCodec.Role.SERVICE);
@@ -91,16 +110,37 @@ public class ScheduleController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Преобразует сохранённую бронь в ответ API. */
     private static ReservationView view(Reservation value) {
         return new ReservationView(value.id, value.branchId, value.masterId, value.visitAt);
     }
 
+    /**
+     * Проверяемые данные запроса на бронирование.
+     * @param requestId идентификатор заявки и будущей брони
+     * @param branchId филиал визита
+     * @param visitAt будущее время визита с часовым поясом
+     */
     public record NewReservation(@NotBlank String requestId, @NotBlank String branchId,
             @NotNull @Future OffsetDateTime visitAt) {}
+    /**
+     * Подтверждённое бронирование с назначенным мастером.
+     * @param requestId идентификатор заявки
+     * @param branchId филиал визита
+     * @param masterId назначенный мастер
+     * @param visitAt время визита с часовым поясом
+     */
     public record ReservationView(String requestId, String branchId, String masterId, OffsetDateTime visitAt) {}
+    /**
+     * Интервал расписания и его доступность.
+     * @param masterId мастер интервала
+     * @param visitAt время начала
+     * @param available {@code true}, если интервал можно забронировать
+     */
     public record SlotView(String masterId, OffsetDateTime visitAt, boolean available) {}
 }
 
+/** Мастер, закреплённый за филиалом. */
 @Entity @Table(name = "masters")
 class Master {
     @Id String id;
@@ -112,6 +152,7 @@ class Master {
     }
 }
 
+/** Занятый интервал филиала и мастера. */
 @Entity @Table(name = "reservations")
 class Reservation {
     @Id String id;
@@ -124,16 +165,20 @@ class Reservation {
     }
 }
 
+/** Находит мастера по филиалу. */
 interface MasterRepository extends JpaRepository<Master, String> {
     java.util.Optional<Master> findByBranchId(String branchId);
 }
 
+/** Проверяет занятость интервала и хранит бронирования. */
 interface ReservationRepository extends JpaRepository<Reservation, String> {
     boolean existsByBranchIdAndVisitAt(String branchId, OffsetDateTime visitAt);
 }
 
+/** Добавляет демонстрационных мастеров при первом запуске. */
 @org.springframework.context.annotation.Configuration
 class ScheduleSeed {
+    /** Создаёт по одному мастеру на филиал в пустом справочнике. */
     @Bean CommandLineRunner seedMasters(MasterRepository masters) {
         return args -> {
             if (masters.count() == 0) masters.saveAll(List.of(

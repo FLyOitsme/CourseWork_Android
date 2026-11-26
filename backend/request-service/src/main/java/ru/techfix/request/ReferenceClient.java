@@ -11,12 +11,14 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 
+/** Проверяет клиента, устройство, услугу и филиал в соседних сервисах. */
 @Component
 class ReferenceClient {
     private final RestClient customers;
     private final RestClient catalog;
     private final TokenCodec tokens;
 
+    /** Настраивает HTTP-клиенты с таймаутами и токеном внутреннего сервиса. */
     ReferenceClient(@Value("${techfix.customer-url}") String customerUrl,
             @Value("${techfix.catalog-url}") String catalogUrl,
             @Value("${techfix.token-secret}") String secret) {
@@ -28,23 +30,28 @@ class ReferenceClient {
         this.tokens = new TokenCodec(secret);
     }
 
+    /** Проверяет существование клиента. */
     void requireCustomer(String id) {
         read(customers, "/api/v1/customers/{id}", CustomerRef.class, id);
     }
 
+    /** Проверяет, что устройство принадлежит указанному клиенту. */
     DeviceRef requireDevice(String customerId, String deviceId) {
         return read(customers, "/api/v1/customers/{customerId}/devices/{deviceId}",
                 DeviceRef.class, customerId, deviceId);
     }
 
+    /** Возвращает проверенную услугу для снимка заявки. */
     ServiceRef requireService(String id) {
         return read(catalog, "/api/v1/services/{id}", ServiceRef.class, id);
     }
 
+    /** Возвращает проверенный филиал для снимка заявки. */
     BranchRef requireBranch(String id) {
         return read(catalog, "/api/v1/branches/{id}", BranchRef.class, id);
     }
 
+    /** Преобразует отсутствие ссылки в HTTP 400, а недоступность сервиса — в HTTP 503. */
     private <T> T read(RestClient client, String path, Class<T> type, Object... ids) {
         try {
             T value = client.get().uri(path, ids).headers(headers ->
@@ -61,8 +68,12 @@ class ReferenceClient {
         }
     }
 
+    /** Минимальные данные клиента для проверки существования. */
     record CustomerRef(String id) {}
+    /** Идентификатор и название устройства владельца. */
     record DeviceRef(String id, String model) {}
+    /** Идентификатор и название услуги. */
     record ServiceRef(String id, String name) {}
+    /** Идентификатор и название филиала. */
     record BranchRef(String id, String name) {}
 }

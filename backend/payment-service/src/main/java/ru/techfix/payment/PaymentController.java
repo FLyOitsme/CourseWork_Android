@@ -34,6 +34,11 @@ import org.springframework.web.server.ResponseStatusException;
 import ru.techfix.security.AccessControl;
 import ru.techfix.security.TokenCodec;
 
+/**
+ * Управляет окончательной стоимостью ремонта и оплатой счёта.
+ * Счёт создаёт сотрудник после завершения заявки; читать и оплачивать его
+ * могут владелец, сотрудник и доверенный внутренний сервис.
+ */
 @RestController
 @RequestMapping("/api/v1/payments")
 public class PaymentController {
@@ -42,11 +47,25 @@ public class PaymentController {
     private final PaymentProvider provider;
     private final RequestLookup requests;
 
+    /**
+     * Подключает хранилище, проверку прав, провайдера и клиента заявок.
+     * @param invoices хранилище счетов
+     * @param access проверка Bearer-токена
+     * @param provider локальный или внешний платёжный адаптер
+     * @param requests клиент сервиса заявок
+     */
     PaymentController(InvoiceRepository invoices, AccessControl access,
             PaymentProvider provider, RequestLookup requests) {
         this.invoices = invoices; this.access = access; this.provider = provider; this.requests = requests;
     }
 
+    /**
+     * Создаёт один счёт для завершённой заявки.
+     * Проверяет владельца заявки и складывает стоимость работы и запчастей
+     * через {@link Math#addExact(long, long)}, чтобы исключить переполнение.
+     * @param input идентификаторы и составляющие стоимости в копейках
+     * @return сохранённый счёт со статусом {@code PENDING}
+     */
     @PostMapping("/invoices")
     public InvoiceView create(@Valid @RequestBody NewInvoice input) {
         access.require(TokenCodec.Role.STAFF);
@@ -65,6 +84,11 @@ public class PaymentController {
         }
     }
 
+    /**
+     * Возвращает счёт после проверки прав на данные клиента.
+     * @param id идентификатор счёта
+     * @return счёт и его состояние
+     */
     @GetMapping("/invoices/{id}")
     public InvoiceView get(@PathVariable String id) {
         Invoice invoice = find(id);
@@ -72,6 +96,13 @@ public class PaymentController {
         return view(invoice);
     }
 
+    /**
+     * Выполняет оплату и фиксирует ссылку провайдера в одной транзакции.
+     * Пессимистическая блокировка не даёт двум запросам одновременно вызвать
+     * провайдера для одного счёта; повтор для оплаченного счёта идемпотентен.
+     * @param id идентификатор счёта
+     * @return оплаченный счёт
+     */
     @PostMapping("/invoices/{id}/pay")
     @Transactional
     public InvoiceView pay(@PathVariable String id) {
@@ -86,24 +117,47 @@ public class PaymentController {
         return view(invoices.saveAndFlush(invoice));
     }
 
+    /** Находит счёт или возвращает HTTP 404. */
     private Invoice find(String id) {
         return invoices.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found"));
     }
+    /** Преобразует сущность счёта в ответ API. */
     private static InvoiceView view(Invoice n) {
         return new InvoiceView(n.id, n.requestId, n.customerId, n.laborCents, n.partsCents, n.amountCents,
                 n.status, n.providerReference, n.paidAt);
     }
 
+    /**
+     * Составляющие итоговой стоимости ремонта в копейках.
+     * @param requestId идентификатор завершённой заявки
+     * @param customerId идентификатор владельца заявки
+     * @param laborCents стоимость работ в копейках
+     * @param partsCents стоимость запчастей в копейках
+     */
     public record NewInvoice(@NotBlank String requestId, @NotBlank String customerId,
             @Positive long laborCents, @PositiveOrZero long partsCents) {}
+    /**
+     * Счёт с рассчитанной суммой, статусом и ссылкой провайдера.
+     * @param id идентификатор счёта
+     * @param requestId заявка, для которой выставлен счёт
+     * @param customerId владелец заявки
+     * @param laborCents стоимость работ в копейках
+     * @param partsCents стоимость запчастей в копейках
+     * @param amountCents итоговая стоимость в копейках
+     * @param status состояние оплаты
+     * @param providerReference ссылка внешнего или локального провайдера
+     * @param paidAt время успешной оплаты или {@code null}
+     */
     public record InvoiceView(String id, String requestId, String customerId,
             long laborCents, long partsCents, long amountCents,
             InvoiceStatus status, String providerReference, OffsetDateTime paidAt) {}
 }
 
+/** Состояния жизненного цикла счёта. */
 enum InvoiceStatus { PENDING, PAID }
 
+/** Сохранённый счёт с версией для обнаружения конкурентной записи. */
 @Entity @Table(name = "invoices")
 class Invoice {
     @Id String id;
@@ -125,20 +179,28 @@ class Invoice {
     }
 }
 
+/** Запросы счетов, включая чтение с блокировкой перед оплатой. */
 interface InvoiceRepository extends JpaRepository<Invoice, String> {
     boolean existsByRequestId(String requestId);
+    /** Загружает счёт с блокировкой строки до завершения транзакции. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Invoice i where i.id = :id")
     java.util.Optional<Invoice> findLocked(String id);
 }
 
+/** Контракт списания денег с идемпотентным ключом счёта. */
 interface PaymentProvider { String charge(String idempotencyKey, long amountCents); }
 
+/**
+ * Выбирает локальный тестовый режим либо отправку во внешний HTTP API.
+ * Адрес и ключ провайдера задаются конфигурацией сервиса.
+ */
 @Component
 class ConfiguredPaymentProvider implements PaymentProvider {
     private final String url;
     private final String key;
     private final RestClient client;
+    /** Настраивает провайдера и сетевые таймауты. */
     ConfiguredPaymentProvider(@Value("${techfix.provider-url:}") String url,
             @Value("${techfix.provider-key:}") String key) {
         this.url = url; this.key = key;
@@ -146,6 +208,13 @@ class ConfiguredPaymentProvider implements PaymentProvider {
         factory.setConnectTimeout(3000); factory.setReadTimeout(5000);
         client = RestClient.builder().requestFactory(factory).build();
     }
+    /**
+     * Отправляет сумму в копейках с ключом идемпотентности.
+     * Пустой URL включает локальный режим без реального списания.
+     * @param idempotencyKey идентификатор счёта
+     * @param amountCents сумма в копейках
+     * @return ссылка провайдера на успешную операцию
+     */
     public String charge(String idempotencyKey, long amountCents) {
         if (url.isBlank()) return "local-" + idempotencyKey;
         if (key.isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -161,14 +230,18 @@ class ConfiguredPaymentProvider implements PaymentProvider {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Payment provider failed", error);
         }
     }
+    /** Тело запроса внешнего провайдера. */
     private record Charge(long amountCents, String currency) {}
+    /** Подтверждение операции внешним провайдером. */
     private record ProviderResult(String status, String reference) {}
 }
 
+/** Проверяет заявку через HTTP перед выставлением счёта. */
 @Component
 class RequestLookup {
     private final RestClient client;
     private final TokenCodec tokens;
+    /** Настраивает адрес сервиса заявок и подпись служебного токена. */
     RequestLookup(@Value("${techfix.request-url}") String url,
             @Value("${techfix.token-secret}") String secret) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -176,6 +249,11 @@ class RequestLookup {
         client = RestClient.builder().baseUrl(url).requestFactory(factory).build();
         tokens = new TokenCodec(secret);
     }
+    /**
+     * Загружает клиента и статус заявки.
+     * @param id идентификатор заявки
+     * @return минимальные данные для проверки счёта
+     */
     RequestRef get(String id) {
         try {
             RequestRef result = client.get().uri("/api/v1/requests/{id}", id)
@@ -188,5 +266,6 @@ class RequestLookup {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Request lookup failed", error);
         }
     }
+    /** Поля заявки, необходимые для проверки владельца и завершения. */
     record RequestRef(String id, String customerId, String status) {}
 }
