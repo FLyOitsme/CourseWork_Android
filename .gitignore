@@ -41,9 +41,6 @@ captures/
 *.keystore
 *.pem
 *.p12
-*.env
-.env.*
-!backend/.env.example
 
 # Gradle wrapper is required to build the project
 !**/gradle/wrapper/gradle-wrapper.jar

@@ -12,7 +12,6 @@ import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 
 import ru.techfix.mobile.R;
-import ru.techfix.mobile.R;
 import ru.techfix.mobile.TechFixApplication;
 import ru.techfix.mobile.data.ApiTechFixRepository;
 import ru.techfix.mobile.data.RepairOrder;
@@ -70,7 +69,6 @@ public class OrderDetailsFragment extends Fragment {
 
         binding.title.setText(order.device);
         binding.title.setTextSize(18);
-        binding.title.setPadding(dp(22), 0, 0, 0);
         LinearLayout.LayoutParams titleLayout =
                 (LinearLayout.LayoutParams) binding.title.getLayoutParams();
         titleLayout.bottomMargin = dp(6);
@@ -79,7 +77,7 @@ public class OrderDetailsFragment extends Fragment {
         ViewOrderHeadingBinding heading = ViewOrderHeadingBinding.inflate(
                 getLayoutInflater(), content, false);
         heading.orderId.setText(order.id);
-        heading.getRoot().setOnClickListener(ignored ->
+        heading.back.setOnClickListener(ignored ->
                 NavHostFragment.findNavController(this).popBackStack());
         content.addView(heading.getRoot(), 0);
 

@@ -3,6 +3,8 @@ package ru.techfix.payment;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.Table;
@@ -13,6 +15,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -91,9 +94,21 @@ public class PaymentController {
      */
     @GetMapping("/invoices/{id}")
     public InvoiceView get(@PathVariable String id) {
+        TokenCodec.Principal principal = access.principal();
         Invoice invoice = find(id);
-        access.requireOwnerOrStaff(invoice.customerId);
+        requireVisible(principal, invoice.customerId);
         return view(invoice);
+    }
+
+    /**
+     * Показывает все счета сотруднику для контроля выставления и оплаты.
+     * @return счета, упорядоченные по идентификатору заявки
+     */
+    @GetMapping("/invoices")
+    public List<InvoiceView> allInvoices() {
+        access.require(TokenCodec.Role.STAFF);
+        return invoices.findAllByOrderByRequestIdAsc().stream()
+                .map(PaymentController::view).toList();
     }
 
     /**
@@ -106,11 +121,12 @@ public class PaymentController {
     @PostMapping("/invoices/{id}/pay")
     @Transactional
     public InvoiceView pay(@PathVariable String id) {
+        TokenCodec.Principal principal = access.principal();
         Invoice invoice = invoices.findLocked(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found"));
-        access.requireOwnerOrStaff(invoice.customerId);
+        requireVisible(principal, invoice.customerId);
         if (invoice.status == InvoiceStatus.PAID) return view(invoice);
-        String reference = provider.charge(invoice.id, invoice.amountCents);
+        String reference = provider.charge(invoice.publicId, invoice.amountCents);
         invoice.providerReference = reference;
         invoice.status = InvoiceStatus.PAID;
         invoice.paidAt = OffsetDateTime.now();
@@ -119,12 +135,17 @@ public class PaymentController {
 
     /** Находит счёт или возвращает HTTP 404. */
     private Invoice find(String id) {
-        return invoices.findById(id).orElseThrow(() ->
+        return invoices.findByPublicId(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found"));
+    }
+    /** Скрывает наличие чужого счёта от клиента, знающего его публичный ID. */
+    private static void requireVisible(TokenCodec.Principal principal, String customerId) {
+        if (principal.role() == TokenCodec.Role.CUSTOMER && !principal.subject().equals(customerId))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found");
     }
     /** Преобразует сущность счёта в ответ API. */
     private static InvoiceView view(Invoice n) {
-        return new InvoiceView(n.id, n.requestId, n.customerId, n.laborCents, n.partsCents, n.amountCents,
+        return new InvoiceView(n.publicId, n.requestId, n.customerId, n.laborCents, n.partsCents, n.amountCents,
                 n.status, n.providerReference, n.paidAt);
     }
 
@@ -139,7 +160,7 @@ public class PaymentController {
             @Positive long laborCents, @PositiveOrZero long partsCents) {}
     /**
      * Счёт с рассчитанной суммой, статусом и ссылкой провайдера.
-     * @param id идентификатор счёта
+     * @param id публичный идентификатор счёта; внутренний ключ БД не сериализуется
      * @param requestId заявка, для которой выставлен счёт
      * @param customerId владелец заявки
      * @param laborCents стоимость работ в копейках
@@ -157,10 +178,11 @@ public class PaymentController {
 /** Состояния жизненного цикла счёта. */
 enum InvoiceStatus { PENDING, PAID }
 
-/** Сохранённый счёт с версией для обнаружения конкурентной записи. */
+/** Счёт с внутренним ключом БД, публичным UUID и версией записи. */
 @Entity @Table(name = "invoices")
 class Invoice {
-    @Id String id;
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long internalId;
+    @jakarta.persistence.Column(name = "public_id", nullable = false, unique = true) String publicId;
     String requestId;
     String customerId;
     long laborCents;
@@ -171,20 +193,22 @@ class Invoice {
     OffsetDateTime paidAt;
     @Version long version;
     protected Invoice() {}
-    Invoice(String id, String requestId, String customerId,
+    Invoice(String publicId, String requestId, String customerId,
             long laborCents, long partsCents, long amountCents) {
-        this.id = id; this.requestId = requestId; this.customerId = customerId;
+        this.publicId = publicId; this.requestId = requestId; this.customerId = customerId;
         this.laborCents = laborCents; this.partsCents = partsCents;
         this.amountCents = amountCents; this.status = InvoiceStatus.PENDING;
     }
 }
 
 /** Запросы счетов, включая чтение с блокировкой перед оплатой. */
-interface InvoiceRepository extends JpaRepository<Invoice, String> {
+interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+    java.util.Optional<Invoice> findByPublicId(String publicId);
+    List<Invoice> findAllByOrderByRequestIdAsc();
     boolean existsByRequestId(String requestId);
     /** Загружает счёт с блокировкой строки до завершения транзакции. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select i from Invoice i where i.id = :id")
+    @Query("select i from Invoice i where i.publicId = :id")
     java.util.Optional<Invoice> findLocked(String id);
 }
 

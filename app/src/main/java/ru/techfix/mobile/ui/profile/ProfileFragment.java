@@ -1,7 +1,13 @@
 package ru.techfix.mobile.ui.profile;
 
-import android.app.AlertDialog;
+import android.Manifest;
+import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -14,6 +20,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import ru.techfix.mobile.AppTheme;
+import ru.techfix.mobile.notifications.OrderNotifications;
 import ru.techfix.mobile.R;
 import ru.techfix.mobile.TechFixApplication;
 import ru.techfix.mobile.data.ApiTechFixRepository;
@@ -25,6 +35,100 @@ import ru.techfix.mobile.databinding.ViewProfileItemBinding;
 /** Профиль клиента с контактами и сведениями о мастерской. */
 public class ProfileFragment extends Fragment {
     private FragmentScrollBinding binding;
+    private ViewProfileItemBinding themeRow;
+
+    private ViewProfileItemBinding notificationRow;
+    private final ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                updateNotificationRow();
+                if (granted) notifications().refresh();
+                else if (isResumed()) showNotificationSettings();
+            });
+
+    /** Предоставляет общую подписку на события заказов. */
+    private OrderNotifications notifications() {
+        return ((TechFixApplication) requireActivity().getApplication()).notifications();
+    }
+
+    /** Обновляет подпись при возвращении из системных настроек. */
+    @Override public void onResume() {
+        super.onResume();
+        updateNotificationRow();
+    }
+
+    /** Отображает предпочтение клиента и возможную системную блокировку канала. */
+    private void updateNotificationRow() {
+        if (notificationRow == null) return;
+        OrderNotifications alerts = notifications();
+        int label = R.string.notifications_off;
+        if (alerts.isEnabled()) {
+            label = alerts.canPost() ? R.string.profile_notifications_enabled : R.string.notifications_blocked;
+        }
+        notificationRow.subtitle.setText(label);
+    }
+
+    /** Показывает доступные действия для текущего состояния подписки. */
+    private void showNotificationSettings() {
+        OrderNotifications alerts = notifications();
+        boolean enabled = alerts.isEnabled();
+        boolean blocked = enabled && !alerts.canPost();
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.profile_notifications)
+                .setMessage(blocked ? R.string.notifications_permission_help : R.string.notifications_explanation)
+                .setNegativeButton(android.R.string.cancel, null);
+        if (blocked) {
+            dialog.setPositiveButton(R.string.notifications_settings, (d, w) -> openAndroidSettings())
+                    .setNeutralButton(R.string.notifications_disable, (d, w) -> changeNotifications(false));
+        } else {
+            dialog.setPositiveButton(enabled ? R.string.notifications_disable : R.string.notifications_enable,
+                    (d, w) -> changeNotifications(!enabled));
+        }
+        dialog.show();
+    }
+
+    /** Сохраняет настройку и при первом включении запрашивает разрешение Android. */
+    private void changeNotifications(boolean enabled) {
+        notifications().setEnabled(enabled);
+        updateNotificationRow();
+        if (!enabled || notifications().canPost()) return;
+        if (Build.VERSION.SDK_INT >= 33 && requireContext().checkSelfPermission(
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+        } else {
+            openAndroidSettings();
+        }
+    }
+
+    /** Открывает настройки канала, всего приложения или страницу приложения на Android 7. */
+    private void openAndroidSettings() {
+        String pkg = requireContext().getPackageName();
+        if (Build.VERSION.SDK_INT < 26) {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
+            return;
+        }
+        boolean appAllowed = requireContext().getSystemService(NotificationManager.class).areNotificationsEnabled();
+        Intent intent = new Intent(appAllowed ? Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+                : Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        intent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+        if (appAllowed) intent.putExtra(Settings.EXTRA_CHANNEL_ID, OrderNotifications.CHANNEL);
+        startActivity(intent);
+    }
+
+    /** Показывает текущий режим и применяет выбор сразу после нажатия. */
+    private void chooseTheme() {
+        AppTheme[] themes = AppTheme.values();
+        String[] labels = new String[themes.length];
+        for (int i = 0; i < themes.length; i++) labels[i] = getString(themes[i].label);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.profile_theme)
+                .setSingleChoiceItems(labels, AppTheme.current(requireContext()).ordinal(), (dialog, index) -> {
+                    dialog.dismiss();
+                    themeRow.subtitle.setText(themes[index].label);
+                    themes[index].select(requireContext());
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
 
     /**
      * Создаёт представление профиля из XML и сохраняет привязку {@link FragmentScrollBinding}.
@@ -52,15 +156,16 @@ public class ProfileFragment extends Fragment {
         binding.title.setVisibility(View.GONE);
         View stats = getLayoutInflater().inflate(R.layout.view_profile_stats, binding.container, false);
         LinearLayout.LayoutParams statsLayout = (LinearLayout.LayoutParams) stats.getLayoutParams();
-        statsLayout.topMargin = dp(57);
-        statsLayout.bottomMargin = dp(42);
+        statsLayout.topMargin = dp(12);
+        statsLayout.bottomMargin = dp(24);
         binding.container.addView(stats, statsLayout);
 
         ViewProfileItemBinding deviceRow = item(R.drawable.ic_device, R.string.profile_devices, R.string.profile_devices_subtitle, () ->
                 dialog(R.string.profile_devices, R.string.profile_devices_dialog));
-        item(R.drawable.ic_bell, R.string.profile_notifications,
-                R.string.profile_notifications_enabled, () ->
-                dialog(R.string.profile_notifications, R.string.profile_notifications_dialog));
+        themeRow = item(R.drawable.ic_theme, R.string.profile_theme, AppTheme.current(requireContext()).label,
+                this::chooseTheme);
+        notificationRow = item(R.drawable.ic_bell, R.string.profile_notifications,
+                R.string.notifications_off, this::showNotificationSettings);
         item(R.drawable.ic_pin, R.string.profile_workshop_address, R.string.profile_address_value, () ->
                 startActivity(new Intent(Intent.ACTION_VIEW,
                         Uri.parse("geo:0,0?q=ул.+Ленина,+45"))));
@@ -99,7 +204,7 @@ public class ProfileFragment extends Fragment {
                         if (names.length() > 0) names.append('\n');
                         names.append(device.model);
                     }
-                    deviceRow.row.setOnClickListener(ignored -> new AlertDialog.Builder(requireContext())
+                    deviceRow.row.setOnClickListener(ignored -> new MaterialAlertDialogBuilder(requireContext())
                             .setTitle(R.string.profile_devices).setMessage(names.toString())
                             .setPositiveButton(R.string.close, null).show());
                 }
@@ -135,7 +240,7 @@ public class ProfileFragment extends Fragment {
      * @param message ресурс текста сообщения
      */
     private void dialog(int title, int message) {
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(title).setMessage(message).setPositiveButton(R.string.close, null).show();
     }
 
@@ -155,6 +260,8 @@ public class ProfileFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        notificationRow = null;
+        themeRow = null;
         binding = null;
     }
 }

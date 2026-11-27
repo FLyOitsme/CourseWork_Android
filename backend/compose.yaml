@@ -1,6 +1,6 @@
 x-service: &service
   build: .
-  image: techfix/backend:local
+  image: flyoitsme/techfix-backend:local
   restart: unless-stopped
   depends_on:
     postgres:
@@ -145,6 +145,20 @@ services:
       NOTIFICATION_SERVICE_URL: http://notification-service:8085
       PAYMENT_SERVICE_URL: http://payment-service:8086
       GATEWAY_ALLOWED_ORIGINS: ${GATEWAY_ALLOWED_ORIGINS:-http://localhost:3000}
+
+  admin-cli:
+    <<: *service
+    profiles: [admin]
+    restart: "no"
+    stdin_open: true
+    tty: true
+    depends_on:
+      api-gateway: {condition: service_healthy}
+    healthcheck:
+      disable: true
+    environment:
+      SERVICE: admin-cli
+      TECHFIX_API_URL: http://api-gateway:8079
 
 volumes:
   postgres-data:

@@ -35,6 +35,14 @@ class CustomerApiTest {
                 token("demo", TokenCodec.Role.CUSTOMER)).statusCode());
     }
 
+    @Test void onlyStaffCanListAllCustomers() throws Exception {
+        assertEquals(401, get("/api/v1/customers", null).statusCode());
+        assertEquals(403, get("/api/v1/customers", token("demo", TokenCodec.Role.CUSTOMER)).statusCode());
+        HttpResponse<String> response = get("/api/v1/customers", token("staff", TokenCodec.Role.STAFF));
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("Сергей Иванов"));
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(uri(path)).GET();
         if (token != null) request.header("Authorization", "Bearer " + token);

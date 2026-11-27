@@ -4,6 +4,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -65,20 +67,20 @@ public class RepairRequestController {
         ReferenceClient.DeviceRef device = references.requireDevice(input.customerId(), input.deviceId());
         ReferenceClient.ServiceRef service = references.requireService(input.serviceId());
         ReferenceClient.BranchRef branch = references.requireBranch(input.branchId());
-        String id = UUID.randomUUID().toString();
-        schedule.reserve(id, branch.id(), input.visitAt());
+        String publicId = UUID.randomUUID().toString();
+        schedule.reserve(publicId, branch.id(), input.visitAt());
         RepairRequestEntity saved;
-        try { saved = requests.saveAndFlush(new RepairRequestEntity(id,
+        try { saved = requests.saveAndFlush(new RepairRequestEntity(publicId,
                 input.customerId(), device.id(), device.model(), service.id(), service.name(),
                 branch.id(), branch.name(), input.visitAt(), input.note()));
-            outbox.saveAndFlush(new RequestOutbox(id, input.customerId(), OutboxKind.NOTIFY,
+            outbox.saveAndFlush(new RequestOutbox(publicId, input.customerId(), OutboxKind.NOTIFY,
                     "CONFIRMED", "Запись на ремонт подтверждена")); }
         catch (RuntimeException error) {
-            try { schedule.release(id); }
+            try { schedule.release(publicId); }
             catch (RuntimeException releaseError) { error.addSuppressed(releaseError); }
             throw error;
         }
-        return ResponseEntity.created(URI.create("/api/v1/requests/" + saved.id)).body(view(saved));
+        return ResponseEntity.created(URI.create("/api/v1/requests/" + saved.publicId)).body(view(saved));
     }
 
     /**
@@ -91,6 +93,19 @@ public class RepairRequestController {
         access.requireOwnerOrStaff(customerId);
         references.requireCustomer(customerId);
         return requests.findByCustomerIdOrderByCreatedAtDesc(customerId).stream()
+                .map(RepairRequestController::view).toList();
+    }
+
+    /**
+     * Возвращает все заявки сотруднику от новых к старым.
+     * Маршрут отделён от списка конкретного клиента, чтобы не ослаблять его
+     * проверку владельца и не делать параметр {@code customerId} неоднозначным.
+     * @return полный список заявок для административной консоли
+     */
+    @GetMapping("/all")
+    public List<RequestView> all() {
+        access.require(TokenCodec.Role.STAFF);
+        return requests.findAllByOrderByCreatedAtDesc().stream()
                 .map(RepairRequestController::view).toList();
     }
 
@@ -115,8 +130,9 @@ public class RepairRequestController {
      */
     @GetMapping("/{id}")
     public RequestView get(@PathVariable String id) {
+        TokenCodec.Principal principal = access.principal();
         RepairRequestEntity value = find(id);
-        access.requireOwnerOrStaff(value.customerId);
+        requireVisible(principal, value.customerId);
         return view(value);
     }
 
@@ -156,13 +172,19 @@ public class RepairRequestController {
 
     /** Находит заявку или возвращает HTTP 404. */
     private RepairRequestEntity find(String id) {
-        return requests.findById(id)
+        return requests.findByPublicId(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Request not found"));
+    }
+
+    /** Скрывает само существование чужой заявки от клиента по её публичному ID. */
+    private static void requireVisible(TokenCodec.Principal principal, String customerId) {
+        if (principal.role() == TokenCodec.Role.CUSTOMER && !principal.subject().equals(customerId))
+            throw new ResponseStatusException(NOT_FOUND, "Request not found");
     }
 
     /** Формирует снимок заявки для API. */
     private static RequestView view(RepairRequestEntity value) {
-        return new RequestView(value.id, value.customerId, value.deviceId, value.deviceModel,
+        return new RequestView(value.publicId, value.customerId, value.deviceId, value.deviceModel,
                 value.serviceId, value.serviceName, value.branchId, value.branchName,
                 value.visitAt, value.note, value.status, value.createdAt, value.closedAt);
     }
@@ -186,7 +208,7 @@ public class RepairRequestController {
     public record StatusChange(@NotNull RequestStatus status) {}
     /**
      * Данные заявки, включая названия справочников на момент записи.
-     * @param id идентификатор заявки
+     * @param id публичный идентификатор заявки; внутренний ключ БД не сериализуется
      * @param customerId владелец заявки
      * @param deviceId идентификатор устройства
      * @param deviceModel модель устройства на момент записи
@@ -209,10 +231,11 @@ public class RepairRequestController {
 /** Допустимые состояния заявки. */
 enum RequestStatus { CONFIRMED, IN_PROGRESS, DONE, CANCELLED }
 
-/** Заявка с версией для обнаружения конкурентных изменений. */
+/** Заявка с отдельным внутренним ключом БД и публичным UUID для API. */
 @Entity @Table(name = "repair_requests")
 class RepairRequestEntity {
-    @Id String id;
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long internalId;
+    @Column(name = "public_id", nullable = false, unique = true) String publicId;
     String customerId;
     String deviceId;
     String deviceModel;
@@ -227,10 +250,10 @@ class RepairRequestEntity {
     OffsetDateTime closedAt;
     @Version long version;
     protected RepairRequestEntity() {}
-    RepairRequestEntity(String id, String customerId, String deviceId, String deviceModel,
+    RepairRequestEntity(String publicId, String customerId, String deviceId, String deviceModel,
             String serviceId, String serviceName, String branchId, String branchName,
             OffsetDateTime visitAt, String note) {
-        this.id = id; this.customerId = customerId; this.deviceId = deviceId; this.deviceModel = deviceModel;
+        this.publicId = publicId; this.customerId = customerId; this.deviceId = deviceId; this.deviceModel = deviceModel;
         this.serviceId = serviceId; this.serviceName = serviceName;
         this.branchId = branchId; this.branchName = branchName;
         this.visitAt = visitAt; this.note = note; this.status = RequestStatus.CONFIRMED;
@@ -239,7 +262,9 @@ class RepairRequestEntity {
 }
 
 /** Запросы списка и активной заявки по владельцу. */
-interface RepairRequestRepository extends JpaRepository<RepairRequestEntity, String> {
+interface RepairRequestRepository extends JpaRepository<RepairRequestEntity, Long> {
+    java.util.Optional<RepairRequestEntity> findByPublicId(String publicId);
+    List<RepairRequestEntity> findAllByOrderByCreatedAtDesc();
     List<RepairRequestEntity> findByCustomerIdOrderByCreatedAtDesc(String customerId);
     java.util.Optional<RepairRequestEntity> findFirstByCustomerIdAndStatusOrderByCreatedAtDesc(
             String customerId, RequestStatus status);

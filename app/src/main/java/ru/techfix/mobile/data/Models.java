@@ -2,6 +2,9 @@ package ru.techfix.mobile.data;
 
 public final class Models {
 
+    /** Событие изменения заказа с постоянным серверным идентификатором. */
+    public record OrderEvent(String id, String orderId, String type, String message, long createdAt) {}
+
     public static final class User {
         public final String name;
         public final String phone;

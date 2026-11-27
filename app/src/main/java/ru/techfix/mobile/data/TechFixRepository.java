@@ -65,6 +65,9 @@ public interface TechFixRepository {
      */
     CompletableFuture<Models.Booking> createBooking(Models.Booking booking);
 
+    /** Загружает события заказов текущего клиента, начиная с самых новых. */
+    CompletableFuture<List<Models.OrderEvent>> getOrderEvents();
+
     /** Возвращает заказы для экранов списка и главной страницы. */
     default CompletableFuture<List<RepairOrder>> getOrders() {
         return CompletableFuture.completedFuture(OrderCatalog.all());

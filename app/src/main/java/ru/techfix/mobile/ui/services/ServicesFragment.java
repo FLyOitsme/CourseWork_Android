@@ -95,7 +95,7 @@ public class ServicesFragment extends Fragment {
         TextInputLayout searchField = new TextInputLayout(requireContext());
         searchField.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
         searchField.setHint(R.string.services_search_hint);
-        searchField.setStartIconDrawable(R.drawable.ic_search);
+        searchField.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
         search = new TextInputEditText(searchField.getContext());
         search.setSingleLine(true);
         search.setTextSize(15);

@@ -37,11 +37,14 @@ class NotificationApiTest {
         assertEquals(403, get("/api/v1/notifications?customerId=demo",
                 token("other", TokenCodec.Role.CUSTOMER)).statusCode());
         dispatcher.dispatch();
-        assertEquals(DeliveryStatus.DELIVERED, repository.findById("event-1").orElseThrow().status);
+        Notification stored = repository.findByEventId("event-1").orElseThrow();
+        assertEquals(DeliveryStatus.DELIVERED, stored.status);
+        assertNotNull(stored.internalId);
         HttpResponse<String> inbox = get("/api/v1/notifications?customerId=demo",
                 token("demo", TokenCodec.Role.CUSTOMER));
         assertEquals(200, inbox.statusCode());
         assertTrue(inbox.body().contains("Запись подтверждена"));
+        assertFalse(inbox.body().contains("\"internalId\""));
     }
 
     @Test void failedWebhookDeliveryIsRetried() throws Exception {
@@ -58,14 +61,14 @@ class NotificationApiTest {
             NotificationDispatcher retrying = new NotificationDispatcher(repository, url, "test-key");
             repository.save(new Notification("retry-event", "demo", "r2", "DONE", "Готово"));
             retrying.dispatch();
-            Notification failed = repository.findById("retry-event").orElseThrow();
+            Notification failed = repository.findByEventId("retry-event").orElseThrow();
             assertEquals(DeliveryStatus.PENDING, failed.status);
             assertEquals(1, failed.attempts);
             failed.nextAttemptAt = OffsetDateTime.now().minusSeconds(1);
             repository.save(failed);
             retrying.dispatch();
             assertEquals(DeliveryStatus.DELIVERED,
-                    repository.findById("retry-event").orElseThrow().status);
+                    repository.findByEventId("retry-event").orElseThrow().status);
             assertEquals(2, calls.get());
         } finally { webhook.stop(0); }
     }

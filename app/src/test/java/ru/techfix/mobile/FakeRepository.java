@@ -24,6 +24,11 @@ import ru.techfix.mobile.data.TechFixRepository;
  */
 class FakeRepository implements TechFixRepository {
 
+    /** По умолчанию тестовая лента пуста. */
+    @Override public CompletableFuture<List<Models.OrderEvent>> getOrderEvents() {
+        return CompletableFuture.completedFuture(List.of());
+    }
+
     /** Результат будущих запросов к данным. */
     enum Outcome { SUCCESS, FAILURE, PENDING }
 

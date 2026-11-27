@@ -18,6 +18,14 @@ import ru.techfix.mobile.data.RepairOrder;
 
 public final class OrderViews {
 
+    /** Короткая подпись для UUID в списке. В навигации и деталях используется полный номер. */
+    public static String displayNumber(String id) {
+        if (id != null && id.matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")) {
+            return "№ " + id.substring(0, 8) + "…";
+        }
+        return id;
+    }
+
     /**
      * Запрещает создание экземпляра класса со статическими функциями отображения заказов.
      */
@@ -35,7 +43,7 @@ public final class OrderViews {
                 .inflate(R.layout.view_order_row, parent, false);
         ((TextView) row.findViewById(R.id.device)).setText(order.device);
         ((TextView) row.findViewById(R.id.problem)).setText(order.problem);
-        ((TextView) row.findViewById(R.id.orderId)).setText(order.id);
+        ((TextView) row.findViewById(R.id.orderId)).setText(displayNumber(order.id));
         TextView status = row.findViewById(R.id.status);
         status.setText("●  " + order.status);
         status.setTextColor(statusColor(fragment.requireContext(), order));
@@ -56,7 +64,7 @@ public final class OrderViews {
                 .inflate(R.layout.view_compact_order, parent, false);
         ((TextView) row.findViewById(R.id.device)).setText(order.device);
         ((TextView) row.findViewById(R.id.problem)).setText(order.problem);
-        ((TextView) row.findViewById(R.id.orderId)).setText(order.id);
+        ((TextView) row.findViewById(R.id.orderId)).setText(displayNumber(order.id));
         int color = statusColor(fragment.requireContext(), order);
         row.findViewById(R.id.statusDot).setBackgroundTintList(ColorStateList.valueOf(color));
         TextView status = row.findViewById(R.id.status);

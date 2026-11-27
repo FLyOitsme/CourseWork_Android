@@ -75,10 +75,11 @@ public class AuthController {
 
     /**
      * Проверяемые данные регистрации или входа.
-     * @param phone телефон, который служит логином
-     * @param password пароль длиной не менее восьми символов
+     * @param phone телефон или логин длиной до 64 символов
+     * @param password пароль длиной от 8 до 128 символов
      */
-    public record Credentials(@NotBlank String phone, @NotBlank @Size(min = 8) String password) {}
+    public record Credentials(@NotBlank @Size(max = 64) String phone,
+            @NotBlank @Size(min = 8, max = 128) String password) {}
     /**
      * Результат успешной регистрации или входа.
      * @param customerId идентификатор учётной записи
@@ -160,7 +161,7 @@ class AuthSeed {
         return args -> {
             if (!accounts.existsById("demo")) accounts.save(new Account("demo", "+7 (999) 000-00-00",
                     Passwords.hash(demoPassword), TokenCodec.Role.CUSTOMER));
-            if (!accounts.existsById("staff")) accounts.save(new Account("staff", "staff",
+            if (!accounts.existsById("staff")) accounts.save(new Account("staff", "00000000",
                     Passwords.hash(staffPassword), TokenCodec.Role.STAFF));
         };
     }

@@ -24,10 +24,10 @@ class RepairRequestControllerTest {
     @Test
     void cannotCompleteARequestBeforeWorkStarts() {
         RepairRequestEntity value = request();
-        when(repository.findById(value.id)).thenReturn(Optional.of(value));
+        when(repository.findByPublicId(value.publicId)).thenReturn(Optional.of(value));
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> controller.changeStatus(value.id,
+                () -> controller.changeStatus(value.publicId,
                         new RepairRequestController.StatusChange(RequestStatus.DONE)));
 
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
@@ -39,10 +39,10 @@ class RepairRequestControllerTest {
     void completingWorkRecordsClosureTime() {
         RepairRequestEntity value = request();
         value.status = RequestStatus.IN_PROGRESS;
-        when(repository.findById(value.id)).thenReturn(Optional.of(value));
+        when(repository.findByPublicId(value.publicId)).thenReturn(Optional.of(value));
         when(repository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
 
-        RepairRequestController.RequestView result = controller.changeStatus(value.id,
+        RepairRequestController.RequestView result = controller.changeStatus(value.publicId,
                 new RepairRequestController.StatusChange(RequestStatus.DONE));
 
         assertEquals(RequestStatus.DONE, result.status());

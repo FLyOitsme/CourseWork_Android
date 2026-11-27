@@ -1,5 +1,6 @@
 package ru.techfix.auth;
 
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AuthControllerTest {
     @Autowired AuthController controller;
     @Autowired AccountRepository accounts;
+    @Autowired Validator validator;
 
     @Test void loginIssuesOwnerTokenAndRejectsWrongPassword() {
         AuthController.AuthView login = controller.login(
@@ -29,5 +31,10 @@ class AuthControllerTest {
         assertNotEquals("strong-password", accounts.findById(result.customerId()).orElseThrow().passwordHash);
         assertEquals(result.customerId(), controller.login(input).customerId());
         assertThrows(ResponseStatusException.class, () -> controller.register(input));
+    }
+
+    @Test void rejectsOversizedCredentialsBeforePasswordHashing() {
+        assertFalse(validator.validate(new AuthController.Credentials("x".repeat(65), "strong-password")).isEmpty());
+        assertFalse(validator.validate(new AuthController.Credentials("staff", "x".repeat(129))).isEmpty());
     }
 }

@@ -22,6 +22,7 @@ import static org.mockito.Mockito.*;
 class RepairRequestApiTest {
     @Autowired Environment environment;
     @Autowired RequestOutboxRepository outbox;
+    @Autowired RepairRequestRepository requests;
     @MockitoBean ReferenceClient references;
     @MockitoBean ScheduleClient schedule;
     private final HttpClient client = HttpClient.newHttpClient();
@@ -45,10 +46,19 @@ class RepairRequestApiTest {
         Matcher matcher = Pattern.compile("\\\"id\\\":\\\"([^\\\"]+)").matcher(created.body());
         assertTrue(matcher.find());
         String id = matcher.group(1);
+        RepairRequestEntity stored = requests.findByPublicId(id).orElseThrow();
+        assertNotNull(stored.internalId);
+        assertNotEquals(stored.internalId.toString(), id);
+        assertFalse(created.body().contains("\"internalId\""));
+        assertEquals(403, get("/api/v1/requests/all", token("demo", TokenCodec.Role.CUSTOMER)).statusCode());
+        HttpResponse<String> all = get("/api/v1/requests/all", token("staff", TokenCodec.Role.STAFF));
+        assertEquals(200, all.statusCode());
+        assertTrue(all.body().contains(id));
         verify(schedule).reserve(eq(id), eq("lenina"), any());
         assertEquals(1, outbox.count());
-        assertEquals(403, get("/api/v1/requests/" + id,
+        assertEquals(404, get("/api/v1/requests/" + id,
                 token("other", TokenCodec.Role.CUSTOMER)).statusCode());
+        assertEquals(401, get("/api/v1/requests/unknown", null).statusCode());
         assertEquals(403, patch(id, "IN_PROGRESS", token("demo", TokenCodec.Role.CUSTOMER)).statusCode());
         assertEquals(409, patch(id, "DONE", token("staff", TokenCodec.Role.STAFF)).statusCode());
         assertEquals(200, patch(id, "IN_PROGRESS", token("staff", TokenCodec.Role.STAFF)).statusCode());
@@ -63,8 +73,9 @@ class RepairRequestApiTest {
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }
     private HttpResponse<String> get(String path, String token) throws Exception {
-        return client.send(HttpRequest.newBuilder(uri(path)).header("Authorization", "Bearer " + token)
-                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri(path));
+        if (token != null) request.header("Authorization", "Bearer " + token);
+        return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
     private HttpResponse<String> patch(String id, String status, String token) throws Exception {
         return client.send(HttpRequest.newBuilder(uri("/api/v1/requests/" + id + "/status"))

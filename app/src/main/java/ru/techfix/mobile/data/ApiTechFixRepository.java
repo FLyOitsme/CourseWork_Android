@@ -155,6 +155,21 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
         });
     }
 
+    /** Читает личную ленту уведомлений с тем же токеном, что и заказы. */
+    @Override public CompletableFuture<List<Models.OrderEvent>> getOrderEvents() {
+        return async(() -> {
+            JSONArray data = array(8085, "/api/v1/notifications?customerId=" + encode(customerId));
+            List<Models.OrderEvent> events = new ArrayList<>();
+            for (int i = 0; i < data.length(); i++) {
+                JSONObject item = data.getJSONObject(i);
+                long createdAt = OffsetDateTime.parse(item.getString("createdAt")).toInstant().toEpochMilli();
+                events.add(new Models.OrderEvent(item.getString("id"), item.getString("requestId"),
+                        item.getString("type"), item.getString("message"), createdAt));
+            }
+            return events;
+        });
+    }
+
     /** Загружает заказы для главного экрана и списка заказов. */
     @Override public CompletableFuture<List<RepairOrder>> getOrders() {
         return async(() -> {

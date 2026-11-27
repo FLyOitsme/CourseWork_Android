@@ -19,6 +19,7 @@ import static org.mockito.Mockito.*;
         properties = "spring.datasource.url=jdbc:h2:mem:payment-test;DB_CLOSE_DELAY=-1")
 class PaymentApiTest {
     @Autowired Environment environment;
+    @Autowired InvoiceRepository invoices;
     @MockitoBean RequestLookup requests;
     @MockitoBean PaymentProvider provider;
     private final HttpClient client = HttpClient.newHttpClient();
@@ -37,8 +38,19 @@ class PaymentApiTest {
         Matcher matcher = Pattern.compile("\\\"id\\\":\\\"([^\\\"]+)").matcher(created.body());
         assertTrue(matcher.find());
         String id = matcher.group(1);
-        assertEquals(403, post("/api/v1/payments/invoices/" + id + "/pay", "",
+        Invoice stored = invoices.findByPublicId(id).orElseThrow();
+        assertNotNull(stored.internalId);
+        assertNotEquals(stored.internalId.toString(), id);
+        assertFalse(created.body().contains("\"internalId\""));
+        assertEquals(403, get("/api/v1/payments/invoices", token("demo", TokenCodec.Role.CUSTOMER)).statusCode());
+        HttpResponse<String> all = get("/api/v1/payments/invoices", token("staff", TokenCodec.Role.STAFF));
+        assertEquals(200, all.statusCode());
+        assertTrue(all.body().contains(id));
+        assertEquals(404, get("/api/v1/payments/invoices/" + id,
                 token("other", TokenCodec.Role.CUSTOMER)).statusCode());
+        assertEquals(404, post("/api/v1/payments/invoices/" + id + "/pay", "",
+                token("other", TokenCodec.Role.CUSTOMER)).statusCode());
+        assertEquals(401, get("/api/v1/payments/invoices/unknown", null).statusCode());
         when(provider.charge(id, 420000)).thenReturn("provider-1");
         assertEquals(200, post("/api/v1/payments/invoices/" + id + "/pay", "",
                 token("demo", TokenCodec.Role.CUSTOMER)).statusCode());
@@ -53,6 +65,11 @@ class PaymentApiTest {
         return client.send(HttpRequest.newBuilder(uri(path)).header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+    private HttpResponse<String> get(String path, String token) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri(path));
+        if (token != null) request.header("Authorization", "Bearer " + token);
+        return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
     private String token(String id, TokenCodec.Role role) { return tokens.issue(id, role, 300); }
     private URI uri(String path) { return URI.create("http://localhost:"

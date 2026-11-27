@@ -16,6 +16,13 @@ public final class FakeTechFixRepository implements TechFixRepository, AutoClose
 
     private static final AtomicInteger INSTANCES = new AtomicInteger();
 
+    private final List<Models.OrderEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Возвращает события, созданные демонстрационными записями. */
+    @Override public CompletableFuture<List<Models.OrderEvent>> getOrderEvents() {
+        return async(DELAY_READ_MS, () -> List.copyOf(events));
+    }
+
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
 
     private final int requestBase =
@@ -117,6 +124,8 @@ public final class FakeTechFixRepository implements TechFixRepository, AutoClose
                     Models.RequestStatus.CONFIRMED, value.date + " \u00B7 " + value.time, null);
             FakeData.REQUESTS.add(0, request);
             OrderCatalog.addBooking(request);
+            events.add(0, new Models.OrderEvent(java.util.UUID.randomUUID().toString(), request.id,
+                    "CONFIRMED", "Запись на ремонт подтверждена", System.currentTimeMillis()));
             return value;
         });
     }

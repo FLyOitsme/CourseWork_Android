@@ -30,6 +30,7 @@ public class BookingFragment extends androidx.fragment.app.Fragment {
     private BookingViewModel viewModel;
     private boolean suppress;
     private boolean spinnersReady;
+    private BookingState.Step visibleStep;
 
     /**
      * Создаёт представление формы записи из XML и сохраняет привязку {@link FragmentBookingBinding}.
@@ -55,6 +56,7 @@ public class BookingFragment extends androidx.fragment.app.Fragment {
                 requireActivity().getApplication(), this, getArguments());
         viewModel = new ViewModelProvider(this, factory).get(BookingViewModel.class);
 
+        spinnersReady = false;
         if (viewModel.isCatalogReady()) {
             setupSpinners();
             spinnersReady = true;
@@ -148,7 +150,7 @@ public class BookingFragment extends androidx.fragment.app.Fragment {
     private ArrayAdapter<String> adapter(List<String> values) {
         ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
                 R.layout.view_booking_spinner_item, values);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        adapter.setDropDownViewResource(R.layout.view_booking_spinner_item);
         return adapter;
     }
 
@@ -184,6 +186,10 @@ public class BookingFragment extends androidx.fragment.app.Fragment {
      * @param state снимок состояния мастера записи
      */
     private void render(BookingState state) {
+        if (visibleStep != state.step) {
+            binding.getRoot().scrollTo(0, 0);
+            visibleStep = state.step;
+        }
         binding.stepLabel.setText(getString(R.string.booking_step, state.step.ordinal() + 1));
         binding.progress.setProgressCompat((state.step.ordinal() + 1) * 100 / 3, true);
         binding.stepDevice.setVisibility(state.step == BookingState.Step.DEVICE ? View.VISIBLE : View.GONE);

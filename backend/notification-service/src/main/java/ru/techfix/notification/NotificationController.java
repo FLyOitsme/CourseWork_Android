@@ -3,6 +3,8 @@ package ru.techfix.notification;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.Valid;
@@ -47,7 +49,7 @@ public class NotificationController {
     @PostMapping
     public NotificationView enqueue(@Valid @RequestBody NewNotification input) {
         access.require(TokenCodec.Role.SERVICE);
-        Notification existing = notifications.findById(input.id()).orElse(null);
+        Notification existing = notifications.findByEventId(input.id()).orElse(null);
         if (existing != null) {
             if (!existing.customerId.equals(input.customerId()) || !existing.requestId.equals(input.requestId()))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Event id reused");
@@ -71,7 +73,7 @@ public class NotificationController {
 
     /** Создаёт ответ API из сохранённого уведомления. */
     private static NotificationView view(Notification n) {
-        return new NotificationView(n.id, n.requestId, n.type, n.message, n.status,
+        return new NotificationView(n.eventId, n.requestId, n.type, n.message, n.status,
                 n.attempts, n.createdAt);
     }
 
@@ -87,7 +89,7 @@ public class NotificationController {
             @NotBlank String requestId, @NotBlank String type, @NotBlank String message) {}
     /**
      * Уведомление со статусом и числом неудачных попыток доставки.
-     * @param id идентификатор события
+     * @param id публичный идентификатор события; внутренний ключ БД не отдаётся
      * @param requestId связанная заявка
      * @param type тип изменения заявки
      * @param message текст для клиента
@@ -102,10 +104,11 @@ public class NotificationController {
 /** Состояние внешней доставки уведомления. */
 enum DeliveryStatus { PENDING, DELIVERED }
 
-/** Уведомление, сохранённое до успешной доставки. */
+/** Уведомление с внутренним ключом БД и отдельным публичным ID события. */
 @Entity @Table(name = "notifications")
 class Notification {
-    @Id String id;
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) Long internalId;
+    @jakarta.persistence.Column(name = "event_id", nullable = false, unique = true) String eventId;
     String customerId;
     String requestId;
     String type;
@@ -115,15 +118,16 @@ class Notification {
     OffsetDateTime createdAt;
     OffsetDateTime nextAttemptAt;
     protected Notification() {}
-    Notification(String id, String customerId, String requestId, String type, String message) {
-        this.id = id; this.customerId = customerId; this.requestId = requestId;
+    Notification(String eventId, String customerId, String requestId, String type, String message) {
+        this.eventId = eventId; this.customerId = customerId; this.requestId = requestId;
         this.type = type; this.message = message; this.status = DeliveryStatus.PENDING;
         this.createdAt = OffsetDateTime.now(); this.nextAttemptAt = createdAt;
     }
 }
 
 /** Запросы уведомлений клиента и очереди повторной доставки. */
-interface NotificationRepository extends JpaRepository<Notification, String> {
+interface NotificationRepository extends JpaRepository<Notification, Long> {
+    java.util.Optional<Notification> findByEventId(String eventId);
     List<Notification> findByCustomerIdOrderByCreatedAtDesc(String customerId);
     List<Notification> findByStatusAndNextAttemptAtBefore(DeliveryStatus status, OffsetDateTime before);
 }
@@ -154,7 +158,7 @@ class NotificationDispatcher {
             try {
                 if (!webhookUrl.isBlank()) client.post().uri(webhookUrl)
                         .header("X-Webhook-Key", webhookKey)
-                        .body(new Delivery(n.id, n.customerId, n.requestId, n.type, n.message))
+                        .body(new Delivery(n.eventId, n.customerId, n.requestId, n.type, n.message))
                         .retrieve().toBodilessEntity();
                 n.status = DeliveryStatus.DELIVERED;
             } catch (RestClientException error) {

@@ -63,24 +63,12 @@ public class HomeFragment extends Fragment {
                 com.google.android.material.R.attr.colorOnSurfaceVariant, 0);
 
         RepairOrder active = OrderCatalog.ORDERS.get(0);
-        View card = getLayoutInflater().inflate(R.layout.view_active_order, content, false);
-        ((TextView) card.findViewById(R.id.device)).setText(active.device);
-        ((TextView) card.findViewById(R.id.problem)).setText(R.string.home_magsafe);
-        ((TextView) card.findViewById(R.id.status)).setText("●  " + active.status);
-        ((TextView) card.findViewById(R.id.orderId)).setText(active.id);
-        ((ProgressBar) card.findViewById(R.id.progress)).setProgress(active.progress);
-        card.setOnClickListener(ignored -> OrderViews.openDetails(this, active));
+        View card = activeCard(content, active, getString(R.string.home_magsafe));
         LinearLayout.LayoutParams cardLayout = (LinearLayout.LayoutParams) card.getLayoutParams();
         cardLayout.topMargin = dp(18);
         content.addView(card, cardLayout);
 
-        MaterialButton booking = new MaterialButton(requireContext());
-        booking.setText(R.string.home_book_repair);
-        LinearLayout.LayoutParams buttonLayout = new LinearLayout.LayoutParams(-1, dp(48));
-        buttonLayout.topMargin = dp(20);
-        content.addView(booking, buttonLayout);
-        booking.setOnClickListener(ignored ->
-                NavHostFragment.findNavController(this).navigate(R.id.bookingFragment));
+        addBookingButton(content);
 
         label(content, R.string.home_other_orders, 19,
                 com.google.android.material.R.attr.colorOnSurface, 38);
@@ -103,35 +91,26 @@ public class HomeFragment extends Fragment {
     private void renderApiHome(TechFixRepository repository) {
         LinearLayout content = binding.container;
         android.app.Activity activity = requireActivity();
+        binding.title.setText(R.string.home_title);
         TextView message = new TextView(requireContext());
         message.setText(R.string.api_loading);
         content.addView(message);
         repository.getUser().whenComplete((user, error) -> activity.runOnUiThread(() -> {
-            if (binding != null && error == null)
+            if (binding != null && binding.container == content && error == null)
                 binding.title.setText(getString(R.string.home_greeting, user.name.split(" ")[0]));
         }));
-        MaterialButton booking = new MaterialButton(requireContext());
-        booking.setText(R.string.home_book_repair);
-        content.addView(booking);
-        booking.setOnClickListener(ignored ->
-                NavHostFragment.findNavController(this).navigate(R.id.bookingFragment));
+        addBookingButton(content);
         repository.getOrders().whenComplete((orders, error) -> activity.runOnUiThread(() -> {
-            if (binding == null) return;
-            content.removeView(message);
+            if (binding == null || binding.container != content) return;
             if (error != null || orders == null || orders.isEmpty()) {
                 message.setText(error == null ? R.string.api_empty_orders : R.string.api_load_error);
-                content.addView(message, 0);
                 return;
             }
             RepairOrder latest = orders.get(0);
-            View card = getLayoutInflater().inflate(R.layout.view_active_order, content, false);
-            ((TextView) card.findViewById(R.id.device)).setText(latest.device);
-            ((TextView) card.findViewById(R.id.problem)).setText(latest.problem);
-            ((TextView) card.findViewById(R.id.status)).setText("●  " + latest.status);
-            ((TextView) card.findViewById(R.id.orderId)).setText(latest.id);
-            ((ProgressBar) card.findViewById(R.id.progress)).setProgress(latest.progress);
-            card.setOnClickListener(ignored -> OrderViews.openDetails(this, latest));
-            content.addView(card, 0);
+            View card = activeCard(content, latest, latest.problem);
+            int position = content.indexOfChild(message);
+            content.removeViewAt(position);
+            content.addView(card, position);
             if (orders.size() > 1) {
                 label(content, R.string.home_other_orders, 19,
                         com.google.android.material.R.attr.colorOnSurface, 32);
@@ -139,6 +118,29 @@ public class HomeFragment extends Fragment {
                     OrderViews.addCompactRow(this, content, orders.get(i));
             }
         }));
+    }
+
+    /** Заполняет карточку ремонта и связывает её с полным номером заказа. */
+    private View activeCard(LinearLayout content, RepairOrder order, String problem) {
+        View card = getLayoutInflater().inflate(R.layout.view_active_order, content, false);
+        ((TextView) card.findViewById(R.id.device)).setText(order.device);
+        ((TextView) card.findViewById(R.id.problem)).setText(problem);
+        ((TextView) card.findViewById(R.id.status)).setText("●  " + order.status);
+        ((TextView) card.findViewById(R.id.orderId)).setText(OrderViews.displayNumber(order.id));
+        ((ProgressBar) card.findViewById(R.id.progress)).setProgress(order.progress);
+        card.setOnClickListener(ignored -> OrderViews.openDetails(this, order));
+        return card;
+    }
+
+    /** Добавляет кнопку записи под текущим заказом или сообщением о загрузке. */
+    private void addBookingButton(LinearLayout content) {
+        MaterialButton booking = new MaterialButton(requireContext());
+        booking.setText(R.string.home_book_repair);
+        LinearLayout.LayoutParams buttonLayout = new LinearLayout.LayoutParams(-1, -2);
+        buttonLayout.topMargin = dp(16);
+        content.addView(booking, buttonLayout);
+        booking.setOnClickListener(ignored ->
+                NavHostFragment.findNavController(this).navigate(R.id.bookingFragment));
     }
 
     /** Добавляет текстовую строку с отступом и размером из ресурсов. */

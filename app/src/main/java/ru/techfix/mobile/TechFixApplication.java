@@ -1,6 +1,7 @@
 package ru.techfix.mobile;
 
 import android.app.Application;
+import ru.techfix.mobile.notifications.OrderNotifications;
 import ru.techfix.mobile.data.TechFixRepository;
 import ru.techfix.mobile.data.ApiTechFixRepository;
 import ru.techfix.mobile.di.AppContainer;
@@ -8,12 +9,21 @@ import ru.techfix.mobile.di.AppContainer;
 public class TechFixApplication extends Application {
 
     private AppContainer container;
+    private OrderNotifications notifications;
 
-    /** Подключает HTTP-репозиторий при запуске приложения. */
+    /** Применяет сохранённую тему и подключает HTTP-репозиторий при запуске. */
     @Override public void onCreate() {
         super.onCreate();
+        AppTheme.current(this).apply();
         getContainer().replaceRepository(new ApiTechFixRepository(
                 BuildConfig.API_HOST, "demo", BuildConfig.DEMO_PASSWORD));
+        notifications = new OrderNotifications(this, getContainer());
+        notifications.restoreSchedule();
+    }
+
+    /** Общий обработчик уведомлений для профиля, главного экрана и фоновой задачи. */
+    public OrderNotifications notifications() {
+        return notifications;
     }
 
     /**

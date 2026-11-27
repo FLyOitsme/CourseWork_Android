@@ -42,6 +42,17 @@ public class CustomerController {
     }
 
     /**
+     * Возвращает все профили сотруднику для административного поиска клиента.
+     * Сортировка по имени делает вывод консольного приложения предсказуемым.
+     * @return профили клиентов по алфавиту
+     */
+    @GetMapping
+    public List<CustomerView> allCustomers() {
+        access.require(TokenCodec.Role.STAFF);
+        return customers.findAllByOrderByNameAsc().stream().map(CustomerController::view).toList();
+    }
+
+    /**
      * Возвращает профиль владельцу, сотруднику или внутреннему сервису.
      * @param customerId идентификатор клиента
      * @return данные профиля
@@ -194,7 +205,9 @@ class DeviceEntity {
 }
 
 /** Операции чтения и сохранения профилей. */
-interface CustomerRepository extends JpaRepository<CustomerEntity, String> {}
+interface CustomerRepository extends JpaRepository<CustomerEntity, String> {
+    List<CustomerEntity> findAllByOrderByNameAsc();
+}
 /** Запросы устройств с ограничением по владельцу. */
 interface DeviceRepository extends JpaRepository<DeviceEntity, String> {
     List<DeviceEntity> findByCustomerIdOrderByModelAsc(String customerId);

@@ -91,6 +91,10 @@
     <string name="request_closed_at">Закрыто: %1$s</string>
 
     <!-- Профиль -->
+    <string name="profile_theme">Тема оформления</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
     <string name="profile_subtitle">%1$s \u00B7 клиент с %2$d года</string>
     <!-- Три колонки статистики: значение в строке заголовка, подпись — в подзаголовке -->
     <string name="profile_stats_values">12                 3                 %1$d ₽</string>
@@ -106,7 +110,19 @@
     <string name="profile_devices_dialog">MacBook Pro 14\"\niPhone 14 Pro\nASUS ROG G513</string>
     <string name="profile_notifications">Уведомления</string>
     <string name="profile_notifications_enabled">Включены</string>
-    <string name="profile_notifications_dialog">Уведомления о ремонте включены</string>
+    <string name="notifications_off">Выключены</string>
+    <string name="notifications_blocked">Заблокированы в настройках Android</string>
+    <string name="notifications_explanation">Сообщать о подтверждении записи и изменениях статуса ремонта.</string>
+    <string name="notifications_enable">Включить</string>
+    <string name="notifications_disable">Выключить</string>
+    <string name="notifications_settings">Настройки Android</string>
+    <string name="notifications_permission_help">Чтобы получать сообщения о заказах, разрешите уведомления TechFix в настройках Android.</string>
+    <string name="notifications_channel">Статус ремонта</string>
+    <string name="notification_title">Заказ %1$s</string>
+    <string name="notification_confirmed">Запись на ремонт подтверждена</string>
+    <string name="notification_in_progress">Устройство принято в работу</string>
+    <string name="notification_done">Ремонт завершён</string>
+    <string name="notification_cancelled">Запись на ремонт отменена</string>
     <string name="profile_workshop_address">Адрес мастерской</string>
     <string name="profile_address_value">ул. Ленина, 45</string>
     <string name="profile_hours">График работы</string>
