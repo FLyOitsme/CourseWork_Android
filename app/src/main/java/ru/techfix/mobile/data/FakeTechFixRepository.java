@@ -1,5 +1,8 @@
 package ru.techfix.mobile.data;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -9,6 +12,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
+/** Репозиторий с локальными данными для демонстрации интерфейса и UI-тестов. */
 public final class FakeTechFixRepository implements TechFixRepository, AutoCloseable {
 
     static final long DELAY_READ_MS = 150;
@@ -17,6 +21,7 @@ public final class FakeTechFixRepository implements TechFixRepository, AutoClose
     private static final AtomicInteger INSTANCES = new AtomicInteger();
 
     private final List<Models.OrderEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<Models.Device> devices = new java.util.concurrent.CopyOnWriteArrayList<>(FakeData.DEVICES);
 
     /** Возвращает события, созданные демонстрационными записями. */
     @Override public CompletableFuture<List<Models.OrderEvent>> getOrderEvents() {
@@ -62,7 +67,17 @@ public final class FakeTechFixRepository implements TechFixRepository, AutoClose
      * @return future с запрошенными данными; после закрытия репозитория завершается с ошибкой
      */
     @Override public CompletableFuture<List<Models.Device>> getDevices() {
-        return async(DELAY_READ_MS, () -> FakeData.DEVICES);
+        return async(DELAY_READ_MS, () -> List.copyOf(devices));
+    }
+
+    /** Добавляет устройство в демонстрационный профиль на время работы приложения. */
+    @Override public CompletableFuture<Models.Device> createDevice(String model, String serial) {
+        return async(DELAY_READ_MS, () -> {
+            Models.Device device = new Models.Device(java.util.UUID.randomUUID().toString(),
+                    model.trim(), serial.trim());
+            devices.add(device);
+            return device;
+        });
     }
 
     /**
@@ -101,7 +116,10 @@ public final class FakeTechFixRepository implements TechFixRepository, AutoClose
      * Возвращает неизменяемый демонстрационный список дат для формы записи.
      * @return доступные значения в порядке отображения
      */
-    @Override public List<String> dates() { return FakeData.DATES; }
+    @Override public List<String> dates() {
+        LocalDate today = LocalDate.now(Models.WORKSHOP_ZONE);
+        return List.of(today.toString(), today.plusDays(1).toString(), today.plusDays(2).toString());
+    }
 
     /**
      * Возвращает неизменяемый демонстрационный список интервалов времени для формы записи.
@@ -119,9 +137,14 @@ public final class FakeTechFixRepository implements TechFixRepository, AutoClose
         return async(DELAY_CREATE_BOOKING_MS, () -> {
             Models.Booking value = Objects.requireNonNull(booking);
             int number = requestBase + FakeData.REQUESTS.size();
+            OffsetDateTime visitAt = null;
+            if (dates().contains(value.date) && times().contains(value.time)) {
+                visitAt = LocalDate.parse(value.date).atTime(LocalTime.parse(value.time))
+                        .atZone(Models.WORKSHOP_ZONE).toOffsetDateTime();
+            }
             Models.RepairRequest request = new Models.RepairRequest(
                     "TF-" + number, value.serviceName, value.deviceModel,
-                    Models.RequestStatus.CONFIRMED, value.date + " \u00B7 " + value.time, null);
+                    Models.RequestStatus.CONFIRMED, value.date + " \u00B7 " + value.time, null, visitAt, value.branch);
             FakeData.REQUESTS.add(0, request);
             OrderCatalog.addBooking(request);
             events.add(0, new Models.OrderEvent(java.util.UUID.randomUUID().toString(), request.id,

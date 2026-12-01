@@ -42,7 +42,7 @@ final class AdminApi {
 
     /**
      * Выполняет вход и принимает сеанс только для роли сотрудника.
-     * @param phone логин сотрудника, обычно {@code staff}
+     * @param phone логин сотрудника, в стартовой базе {@code staff}
      * @param password пароль сотрудника
      */
     void login(String phone, String password) {
@@ -56,18 +56,29 @@ final class AdminApi {
         token = received;
     }
 
+    /** Загружает список клиентов для административного меню. */
     JsonNode customers() { return get("/api/v1/customers"); }
+    /** Возвращает профиль клиента по его идентификатору. */
     JsonNode customer(String id) { return get("/api/v1/customers/" + segment(id)); }
+    /** Загружает устройства указанного клиента. */
     JsonNode devices(String customerId) { return get("/api/v1/customers/" + segment(customerId) + "/devices"); }
+    /** Загружает доступные услуги из каталога. */
     JsonNode services() { return get("/api/v1/services"); }
+    /** Загружает список филиалов сервисного центра. */
     JsonNode branches() { return get("/api/v1/branches"); }
+    /** Получает свободные интервалы филиала на выбранную дату. */
     JsonNode slots(String branchId, LocalDate date) {
         return get("/api/v1/schedule/slots?branchId=" + query(branchId) + "&date=" + date);
     }
+    /** Загружает все заявки через маршрут сотрудника. */
     JsonNode requests() { return get("/api/v1/requests/all"); }
+    /** Получает одну заявку по её идентификатору. */
     JsonNode request(String id) { return get("/api/v1/requests/" + segment(id)); }
+    /** Загружает все выставленные счета. */
     JsonNode invoices() { return get("/api/v1/payments/invoices"); }
+    /** Получает счёт по его идентификатору. */
     JsonNode invoice(String id) { return get("/api/v1/payments/invoices/" + segment(id)); }
+    /** Загружает историю уведомлений указанного клиента. */
     JsonNode notifications(String customerId) {
         return get("/api/v1/notifications?customerId=" + query(customerId));
     }
@@ -90,6 +101,7 @@ final class AdminApi {
         return exchange("POST", "/api/v1/payments/invoices/" + segment(id) + "/pay", null, true);
     }
 
+    /** Выполняет авторизованный GET-запрос и разбирает JSON-ответ. */
     private JsonNode get(String path) { return exchange("GET", path, null, true); }
 
     /**
@@ -120,6 +132,7 @@ final class AdminApi {
         catch (Exception error) { throw new IllegalStateException("Сервис вернул неверный JSON", error); }
     }
 
+    /** Извлекает читаемое описание HTTP-ошибки из JSON без вывода секретов. */
     private String errorMessage(String body) {
         try {
             JsonNode error = mapper.readTree(body);
@@ -131,18 +144,22 @@ final class AdminApi {
         return "Запрос отклонён сервисом";
     }
 
+    /** Проверяет идентификатор перед включением в сегмент URL. */
     private static String segment(String value) {
         if (value == null || !value.matches("[A-Za-z0-9_-]+"))
             throw new IllegalArgumentException("ID должен содержать только буквы, цифры, '-' или '_'");
         return value;
     }
 
+    /** Кодирует пользовательское значение для параметра URL. */
     private static String query(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
 
     /** HTTP-ошибка зависимого API с кодом без секретов запроса. */
     static final class ApiException extends RuntimeException {
         private final int status;
+        /** Сохраняет код HTTP-ошибки и безопасный текст для интерфейса. */
         ApiException(int status, String message) { super("HTTP " + status + ": " + message); this.status = status; }
+        /** Возвращает исходный код состояния HTTP-ответа. */
         int status() { return status; }
     }
 }

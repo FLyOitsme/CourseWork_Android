@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
  * все действия проходят через gateway и те же проверки прав, что у других клиентов.
  */
 public final class AdminCliApplication {
+    /** Запрещает создание экземпляра класса с точкой входа CLI. */
     private AdminCliApplication() {}
 
     /**

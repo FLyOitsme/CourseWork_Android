@@ -13,10 +13,13 @@ import ru.techfix.mobile.TechFixApplication;
 import ru.techfix.mobile.data.Models;
 import ru.techfix.mobile.data.TechFixRepository;
 
+/** Готовит состояние главного экрана из асинхронных ответов репозитория. */
 public class HomeViewModel extends AndroidViewModel {
 
+    /** Данные и состояние загрузки, наблюдаемые главным экраном. */
     public static class UiState {
 
+        /** Результат последней попытки загрузить данные главного экрана. */
         public enum Status {
             LOADING,
             SUCCESS,

@@ -26,6 +26,11 @@
                     android:text="@string/booking_device" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="14sp" />
                 <Spinner android:id="@+id/deviceSpinner" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:minHeight="56dp" android:backgroundTint="?attr/colorPrimary" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/addDevice" style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/device_add" android:insetTop="0dp"
+                    android:insetBottom="0dp" android:minHeight="48dp" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="12dp" android:text="@string/booking_service"
                     android:textColor="?attr/colorOnSurfaceVariant" android:textSize="14sp" />

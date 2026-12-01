@@ -43,6 +43,29 @@ class CustomerApiTest {
         assertTrue(response.body().contains("Сергей Иванов"));
     }
 
+    @Test void ownerCanAddDeviceAndSeeItInList() throws Exception {
+        String path = "/api/v1/customers/demo/devices";
+        String body = "{\"model\":\"Pixel 9\",\"serial\":\"PX-123\",\"primary\":false}";
+        assertEquals(403, post(path, body, token("other", TokenCodec.Role.CUSTOMER)).statusCode());
+        HttpResponse<String> created = post(path, body, token("demo", TokenCodec.Role.CUSTOMER));
+        assertEquals(201, created.statusCode());
+        assertTrue(created.body().contains("Pixel 9"));
+        assertTrue(get(path, token("demo", TokenCodec.Role.CUSTOMER)).body().contains("PX-123"));
+        HttpResponse<String> withoutSerial = post(path, "{\"model\":\"Tablet\"}",
+                token("demo", TokenCodec.Role.CUSTOMER));
+        assertEquals(201, withoutSerial.statusCode());
+        assertTrue(withoutSerial.body().contains("\"serial\":\"\""));
+        assertEquals(400, post(path, "{\"model\":\"\",\"serial\":\"PX-456\"}",
+                token("demo", TokenCodec.Role.CUSTOMER)).statusCode());
+    }
+
+    private HttpResponse<String> post(String path, String body, String token) throws Exception {
+        return client.send(HttpRequest.newBuilder(uri(path))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(uri(path)).GET();
         if (token != null) request.header("Authorization", "Bearer " + token);

@@ -146,7 +146,9 @@ class Master {
     @Id String id;
     String branchId;
     String name;
+    /** Создаёт запись мастера; пустой конструктор используется JPA. */
     protected Master() {}
+    /** Создаёт мастера, закреплённого за определённым филиалом. */
     Master(String id, String branchId, String name) {
         this.id = id; this.branchId = branchId; this.name = name;
     }
@@ -159,7 +161,9 @@ class Reservation {
     String branchId;
     String masterId;
     OffsetDateTime visitAt;
+    /** Создаёт бронь времени; пустой конструктор используется JPA. */
     protected Reservation() {}
+    /** Создаёт бронь интервала для мастера в указанном филиале. */
     Reservation(String id, String branchId, String masterId, OffsetDateTime visitAt) {
         this.id = id; this.branchId = branchId; this.masterId = masterId; this.visitAt = visitAt;
     }
@@ -167,11 +171,13 @@ class Reservation {
 
 /** Находит мастера по филиалу. */
 interface MasterRepository extends JpaRepository<Master, String> {
+    /** Находит мастера, закреплённого за указанным филиалом. */
     java.util.Optional<Master> findByBranchId(String branchId);
 }
 
 /** Проверяет занятость интервала и хранит бронирования. */
 interface ReservationRepository extends JpaRepository<Reservation, String> {
+    /** Проверяет занятость интервала филиала перед бронированием. */
     boolean existsByBranchIdAndVisitAt(String branchId, OffsetDateTime visitAt);
 }
 

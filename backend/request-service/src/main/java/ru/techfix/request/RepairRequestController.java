@@ -249,7 +249,9 @@ class RepairRequestEntity {
     OffsetDateTime createdAt;
     OffsetDateTime closedAt;
     @Version long version;
+    /** Создаёт запись заявки; пустой конструктор используется JPA. */
     protected RepairRequestEntity() {}
+    /** Создаёт заявку с публичным ID, владельцем и деталями записи на ремонт. */
     RepairRequestEntity(String publicId, String customerId, String deviceId, String deviceModel,
             String serviceId, String serviceName, String branchId, String branchName,
             OffsetDateTime visitAt, String note) {
@@ -263,9 +265,13 @@ class RepairRequestEntity {
 
 /** Запросы списка и активной заявки по владельцу. */
 interface RepairRequestRepository extends JpaRepository<RepairRequestEntity, Long> {
+    /** Находит заявку по публичному идентификатору из клиентского API. */
     java.util.Optional<RepairRequestEntity> findByPublicId(String publicId);
+    /** Возвращает новые заявки перед более ранними. */
     List<RepairRequestEntity> findAllByOrderByCreatedAtDesc();
+    /** Возвращает заявки клиента в обратном порядке создания. */
     List<RepairRequestEntity> findByCustomerIdOrderByCreatedAtDesc(String customerId);
+    /** Находит последнюю заявку клиента с заданным статусом. */
     java.util.Optional<RepairRequestEntity> findFirstByCustomerIdAndStatusOrderByCreatedAtDesc(
             String customerId, RequestStatus status);
 }

@@ -16,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +53,7 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
         this.password = Objects.requireNonNull(password);
     }
 
+    /** Операция разбора ответа, выполняемая в общем обработчике ошибок репозитория. */
     private interface Operation<T> {
         /** Выполняет операцию, которая может разобрать JSON-ответ. */
         T run() throws JSONException;
@@ -88,6 +88,24 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
             }
             deviceCache = List.copyOf(result);
             return deviceCache;
+        });
+    }
+
+    /** Создаёт устройство в сервисе клиентов и обновляет локальный список. */
+    @Override public CompletableFuture<Models.Device> createDevice(String model, String serial) {
+        return async(() -> {
+            JSONObject body = new JSONObject();
+            body.put("model", model.trim());
+            body.put("serial", serial.trim());
+            body.put("primary", false);
+            JSONObject item = new JSONObject(call(8081, "POST", "/api/v1/customers/"
+                    + encode(customerId) + "/devices", body.toString()));
+            Models.Device device = new Models.Device(item.getString("id"), item.getString("model"),
+                    item.getString("serial"), item.getBoolean("primary"));
+            List<Models.Device> updated = new ArrayList<>(deviceCache);
+            updated.add(device);
+            deviceCache = List.copyOf(updated);
+            return device;
         });
     }
 
@@ -128,7 +146,7 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
     /** Предлагает семь ближайших дат для визита. */
     @Override public List<String> dates() {
         List<String> result = new ArrayList<>();
-        for (int i = 1; i <= 7; i++) result.add(LocalDate.now(ZoneId.of("Europe/Moscow")).plusDays(i).toString());
+        for (int i = 1; i <= 7; i++) result.add(LocalDate.now(Models.WORKSHOP_ZONE).plusDays(i).toString());
         return result;
     }
 
@@ -189,7 +207,8 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
     @Override public CompletableFuture<Models.Booking> createBooking(Models.Booking booking) {
         return async(() -> {
             Objects.requireNonNull(booking);
-            String deviceId = deviceCache.stream().filter(d -> d.model.equals(booking.deviceModel))
+            String deviceId = deviceCache.stream().filter(d -> booking.deviceId != null
+                            ? d.id.equals(booking.deviceId) : d.model.equals(booking.deviceModel))
                     .map(d -> d.id).findFirst().orElseThrow(() ->
                             new IllegalArgumentException("Выбранное устройство не найдено"));
             String serviceId = serviceCache.stream().filter(s -> s.name.equals(booking.serviceName))
@@ -199,7 +218,7 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
                     .map(Branch::id).findFirst().orElseThrow(() ->
                             new IllegalArgumentException("Выбранный филиал не найден"));
             String visitAt = LocalDate.parse(booking.date).atTime(LocalTime.parse(booking.time))
-                    .atZone(ZoneId.of("Europe/Moscow")).toOffsetDateTime().toString();
+                    .atZone(Models.WORKSHOP_ZONE).toOffsetDateTime().toString();
             JSONObject body = new JSONObject();
             body.put("customerId", customerId);
             body.put("deviceId", deviceId);
@@ -217,7 +236,8 @@ public final class ApiTechFixRepository implements TechFixRepository, AutoClosea
         Models.RequestStatus status = Models.RequestStatus.valueOf(item.getString("status"));
         return new Models.RepairRequest(item.getString("id"), item.getString("serviceName"),
                 item.getString("deviceModel"), status, displayDate(item, "visitAt"),
-                displayDate(item, "closedAt"));
+                displayDate(item, "closedAt"), item.isNull("visitAt") ? null
+                        : OffsetDateTime.parse(item.getString("visitAt")), item.optString("branchName", ""));
     }
 
     /** Преобразует JSON заявки в карточку заказа с текстом статуса. */

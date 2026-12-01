@@ -6,6 +6,7 @@ import ru.techfix.mobile.data.TechFixRepository;
 import ru.techfix.mobile.data.ApiTechFixRepository;
 import ru.techfix.mobile.di.AppContainer;
 
+/** Создаёт общий контейнер зависимостей при запуске процесса Android. */
 public class TechFixApplication extends Application {
 
     private AppContainer container;

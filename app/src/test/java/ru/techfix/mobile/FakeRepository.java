@@ -93,6 +93,10 @@ class FakeRepository implements TechFixRepository {
         return CompletableFuture.completedFuture(FakeData.DEVICES);
     }
 
+    @Override public CompletableFuture<Models.Device> createDevice(String model, String serial) {
+        return CompletableFuture.completedFuture(new Models.Device("new-device", model, serial));
+    }
+
     /**
      * Немедленно возвращает тестовые услуги независимо от настроенного режима ошибки.
      * Это позволяет мастеру записи синхронно получить справочник без ожидания.

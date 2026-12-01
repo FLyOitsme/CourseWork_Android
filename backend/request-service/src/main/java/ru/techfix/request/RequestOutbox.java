@@ -28,7 +28,9 @@ class RequestOutbox {
     String message;
     int attempts;
     OffsetDateTime nextAttemptAt;
+    /** Создаёт событие исходящей очереди; пустой конструктор нужен JPA. */
     protected RequestOutbox() {}
+    /** Создаёт событие заявки для последующей доставки зависимому сервису. */
     RequestOutbox(String requestId, String customerId, OutboxKind kind, String type, String message) {
         this.id = UUID.randomUUID().toString(); this.requestId = requestId;
         this.customerId = customerId; this.kind = kind; this.type = type; this.message = message;
@@ -41,6 +43,7 @@ enum OutboxKind { NOTIFY, RELEASE_SLOT }
 
 /** Выбирает события, время повторной попытки которых наступило. */
 interface RequestOutboxRepository extends JpaRepository<RequestOutbox, String> {
+    /** Находит события, для которых наступило время повторной отправки. */
     List<RequestOutbox> findByNextAttemptAtBefore(OffsetDateTime before);
 }
 

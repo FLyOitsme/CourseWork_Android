@@ -119,7 +119,8 @@ public class CustomerController {
         access.requireOwnerOrStaff(customerId);
         findCustomer(customerId);
         DeviceEntity saved = devices.save(new DeviceEntity(UUID.randomUUID().toString(), customerId,
-                input.model(), input.serial(), input.primary()));
+                input.model().trim(), input.serial() == null ? "" : input.serial().trim(),
+                Boolean.TRUE.equals(input.primary())));
         return ResponseEntity.created(URI.create("/api/v1/customers/" + customerId + "/devices/" + saved.id))
                 .body(view(saved));
     }
@@ -154,7 +155,7 @@ public class CustomerController {
      * @param id идентификатор устройства
      * @param customerId идентификатор владельца
      * @param model название модели
-     * @param serial серийный номер
+     * @param serial необязательный серийный номер
      * @param primary признак основного устройства
      */
     public record DeviceView(String id, String customerId, String model, String serial, boolean primary) {}
@@ -168,10 +169,10 @@ public class CustomerController {
     /**
      * Данные для добавления устройства.
      * @param model название модели
-     * @param serial серийный номер
-     * @param primary признак основного устройства
+     * @param serial необязательный серийный номер
+     * @param primary необязательный признак основного устройства
      */
-    public record NewDevice(@NotBlank String model, @NotBlank String serial, boolean primary) {}
+    public record NewDevice(@NotBlank String model, String serial, Boolean primary) {}
 }
 
 /** Профиль клиента в базе данных. */
@@ -182,7 +183,9 @@ class CustomerEntity {
     String phone;
     int clientSince;
     int balance;
+    /** Создаёт запись клиента; пустой конструктор используется JPA. */
     protected CustomerEntity() {}
+    /** Создаёт профиль клиента с датой начала обслуживания и балансом. */
     CustomerEntity(String id, String name, String phone, int clientSince, int balance) {
         this.id = id; this.name = name; this.phone = phone;
         this.clientSince = clientSince; this.balance = balance;
@@ -197,7 +200,9 @@ class DeviceEntity {
     String model;
     String serial;
     boolean primaryDevice;
+    /** Создаёт запись устройства; пустой конструктор используется JPA. */
     protected DeviceEntity() {}
+    /** Привязывает устройство к клиенту и сохраняет модель и серийный номер. */
     DeviceEntity(String id, String customerId, String model, String serial, boolean primaryDevice) {
         this.id = id; this.customerId = customerId; this.model = model;
         this.serial = serial; this.primaryDevice = primaryDevice;
@@ -206,11 +211,14 @@ class DeviceEntity {
 
 /** Операции чтения и сохранения профилей. */
 interface CustomerRepository extends JpaRepository<CustomerEntity, String> {
+    /** Возвращает клиентов, упорядоченных по имени. */
     List<CustomerEntity> findAllByOrderByNameAsc();
 }
 /** Запросы устройств с ограничением по владельцу. */
 interface DeviceRepository extends JpaRepository<DeviceEntity, String> {
+    /** Возвращает устройства клиента, упорядоченные по модели. */
     List<DeviceEntity> findByCustomerIdOrderByModelAsc(String customerId);
+    /** Находит устройство только в пределах указанного клиента. */
     java.util.Optional<DeviceEntity> findByIdAndCustomerId(String id, String customerId);
 }
 

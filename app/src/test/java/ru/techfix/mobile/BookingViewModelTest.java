@@ -240,6 +240,7 @@ public class BookingViewModelTest {
         assertTrue("Сразу после вызова идёт отправка", state().submitting);
         assertEquals(1, repository.createBookingCalls);
         Models.Booking booking = repository.createdBookings.get(0);
+        assertEquals("mac", booking.deviceId);
         assertEquals("MacBook Pro 14\"", booking.deviceModel);
         assertEquals("Замена аккумулятора", booking.serviceName);
         assertEquals("Сервисный центр на Ленина", booking.branch);

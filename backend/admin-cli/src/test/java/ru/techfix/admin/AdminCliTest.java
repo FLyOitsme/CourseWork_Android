@@ -20,12 +20,14 @@ class AdminCliTest {
     private String baseUrl;
     private final AtomicReference<String> authorization = new AtomicReference<>();
     private final AtomicReference<String> requestBody = new AtomicReference<>();
+    private final AtomicReference<String> loginBody = new AtomicReference<>();
 
     @BeforeEach void startServer() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
         server.createContext("/api/v1/auth/login", exchange -> {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            loginBody.set(body);
             send(exchange, 200, body.contains("customer")
                     ? "{\"role\":\"CUSTOMER\",\"accessToken\":\"customer-token\"}"
                     : "{\"role\":\"STAFF\",\"accessToken\":\"staff-token\"}");
@@ -77,12 +79,13 @@ class AdminCliTest {
         AdminApi api = new AdminApi(baseUrl);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         AdminConsole console = new AdminConsole(api,
-                new BufferedReader(new StringReader("staff\nsecret-pass\n1\n0\n")),
+                new BufferedReader(new StringReader("\nsecret-pass\n1\n0\n")),
                 new PrintStream(bytes, true, StandardCharsets.UTF_8), null);
         console.run();
         String output = bytes.toString(StandardCharsets.UTF_8);
         assertTrue(output.contains("Сергей Иванов"));
         assertTrue(output.contains("До свидания"));
+        assertTrue(loginBody.get().contains("staff"));
     }
 
     @Test void rublesConvertToExactKopecks() {

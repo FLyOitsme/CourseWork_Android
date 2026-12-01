@@ -1,10 +1,18 @@
 package ru.techfix.mobile.data;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+
+/** Модели данных, которыми обмениваются репозиторий, ViewModel и экраны. */
 public final class Models {
+
+    /** Часовой пояс записи и работы мастерской. */
+    public static final ZoneId WORKSHOP_ZONE = ZoneId.of("Europe/Moscow");
 
     /** Событие изменения заказа с постоянным серверным идентификатором. */
     public record OrderEvent(String id, String orderId, String type, String message, long createdAt) {}
 
+    /** Профиль пользователя с отображаемым именем и номером телефона. */
     public static final class User {
         public final String name;
         public final String phone;
@@ -26,6 +34,7 @@ public final class Models {
         }
     }
 
+    /** Устройство клиента, включая модель и сведения для идентификации. */
     public static final class Device {
         public final String id;
         public final String model;
@@ -57,8 +66,14 @@ public final class Models {
             this.serial = serial;
             this.primary = primary;
         }
+
+        /** Показывает серийный номер только когда он указан. */
+        public String displayName() {
+            return serial == null || serial.isBlank() ? model : model + " · " + serial;
+        }
     }
 
+    /** Позиция каталога услуг с ценой и описанием ремонта. */
     public static final class Service {
         public final String id;
         public final String name;
@@ -80,6 +95,7 @@ public final class Models {
         }
     }
 
+    /** Статус заявки в клиентском интерфейсе. */
     public enum RequestStatus {
         CONFIRMED,
         IN_PROGRESS,
@@ -87,6 +103,7 @@ public final class Models {
         CANCELLED
     }
 
+    /** Представление заявки на ремонт, полученное из API или демо-репозитория. */
     public static final class RepairRequest {
         public final String id;
         public final String title;
@@ -94,6 +111,8 @@ public final class Models {
         public final RequestStatus status;
         public final String readyAt;
         public final String closedAt;
+        public final OffsetDateTime visitAt;
+        public final String branchName;
 
         /**
          * Создаёт снимок заявки на ремонт.
@@ -106,6 +125,14 @@ public final class Models {
          */
         public RepairRequest(String id, String title, String deviceModel, RequestStatus status,
                              String readyAt, String closedAt) {
+            this(id, title, deviceModel, status, readyAt, closedAt, null, null);
+        }
+
+        /** Создаёт заявку с точным временем приёма и названием филиала. */
+        public RepairRequest(String id, String title, String deviceModel, RequestStatus status,
+                             String readyAt, String closedAt, OffsetDateTime visitAt, String branchName) {
+            this.visitAt = visitAt;
+            this.branchName = branchName;
             this.id = id;
             this.title = title;
             this.deviceModel = deviceModel;
@@ -115,7 +142,9 @@ public final class Models {
         }
     }
 
+    /** Заполненные пользователем данные новой записи на ремонт. */
     public static final class Booking {
+        public final String deviceId;
         public final String deviceModel;
         public final String serviceName;
         public final String branch;
@@ -134,6 +163,13 @@ public final class Models {
          */
         public Booking(String deviceModel, String serviceName, String branch,
                        String note, String date, String time) {
+            this(null, deviceModel, serviceName, branch, note, date, time);
+        }
+
+        /** Создаёт запись с точным идентификатором выбранного устройства. */
+        public Booking(String deviceId, String deviceModel, String serviceName, String branch,
+                       String note, String date, String time) {
+            this.deviceId = deviceId;
             this.deviceModel = deviceModel;
             this.serviceName = serviceName;
             this.branch = branch;

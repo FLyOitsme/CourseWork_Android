@@ -8,6 +8,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -19,6 +20,7 @@ import ru.techfix.mobile.data.Models;
 import ru.techfix.mobile.data.ApiTechFixRepository;
 import ru.techfix.mobile.data.TechFixRepository;
 
+/** Управляет данными записи, загрузкой справочников и отправкой заявки. */
 public class BookingViewModel extends AndroidViewModel {
 
     public static final String KEY = "booking_state";
@@ -93,6 +95,18 @@ public class BookingViewModel extends AndroidViewModel {
             cachedDevices = loadAll(repository.getDevices());
         }
         return cachedDevices;
+    }
+
+    /** Сохраняет устройство через тот же репозиторий, что и профиль. */
+    public CompletableFuture<Models.Device> createDevice(String model, String serial) {
+        return repository.createDevice(model, serial);
+    }
+
+    /** Добавляет сохранённое устройство в список формы без повторной загрузки всех справочников. */
+    public void addCreatedDevice(Models.Device device) {
+        List<Models.Device> updated = new ArrayList<>(devices());
+        updated.add(device);
+        cachedDevices = List.copyOf(updated);
     }
 
     /**
@@ -289,7 +303,8 @@ public class BookingViewModel extends AndroidViewModel {
         if (device == null || service == null) return;
 
         update(s.withSubmitting(true).withError(null));
-        Models.Booking booking = new Models.Booking(device.model, service.name, s.branch, s.note, s.date, s.time);
+        Models.Booking booking = new Models.Booking(device.id, device.model, service.name,
+                s.branch, s.note, s.date, s.time);
         repository.createBooking(booking).whenComplete((created, error) -> main.post(() -> {
             if (error != null) {
                 BookingState latest = current();

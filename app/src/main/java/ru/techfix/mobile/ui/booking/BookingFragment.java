@@ -21,9 +21,11 @@ import ru.techfix.mobile.data.Models;
 import ru.techfix.mobile.databinding.FragmentBookingBinding;
 import ru.techfix.mobile.ui.common.SimpleSelect;
 import ru.techfix.mobile.ui.common.SimpleTextWatcher;
+import ru.techfix.mobile.ui.common.AddDeviceDialog;
 import ru.techfix.mobile.vm.BookingState;
 import ru.techfix.mobile.vm.BookingViewModel;
 
+/** Экран пошаговой записи на ремонт с сохранением введённых данных. */
 public class BookingFragment extends androidx.fragment.app.Fragment {
 
     private FragmentBookingBinding binding;
@@ -67,6 +69,16 @@ public class BookingFragment extends androidx.fragment.app.Fragment {
         if (args != null) viewModel.prefill(args.getString("deviceId"), args.getString("serviceId"));
 
         binding.back.setOnClickListener(ignored -> goBack());
+        binding.addDevice.setOnClickListener(ignored -> AddDeviceDialog.show(this,
+                viewModel::createDevice, created -> {
+                    if (binding == null) return;
+                    viewModel.addCreatedDevice(created);
+                    suppress = true;
+                    setupDeviceSpinner();
+                    binding.deviceSpinner.setSelection(viewModel.devices().size() - 1);
+                    suppress = false;
+                    viewModel.selectDevice(created.id);
+                }));
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
                 new OnBackPressedCallback(true) {
 
@@ -117,12 +129,7 @@ public class BookingFragment extends androidx.fragment.app.Fragment {
      * Обработчики выбора передают идентификаторы или отображаемые значения в состояние формы.
      */
     private void setupSpinners() {
-        List<String> deviceLabels = new ArrayList<>();
-        for (Models.Device device : viewModel.devices()) deviceLabels.add(device.model);
-        binding.deviceSpinner.setAdapter(adapter(deviceLabels));
-        binding.deviceSpinner.setOnItemSelectedListener(new SimpleSelect(position -> {
-            if (!suppress) viewModel.selectDevice(viewModel.devices().get(position).id);
-        }));
+        setupDeviceSpinner();
 
         List<String> serviceLabels = new ArrayList<>();
         for (Models.Service service : viewModel.services())
@@ -139,6 +146,17 @@ public class BookingFragment extends androidx.fragment.app.Fragment {
         binding.dateSpinner.setAdapter(adapter(viewModel.dates()));
         binding.dateSpinner.setOnItemSelectedListener(new SimpleSelect(position -> {
             if (!suppress) viewModel.setDate(viewModel.dates().get(position));
+        }));
+    }
+
+    /** Перестраивает только список устройств, сохраняя выбор услуги и места. */
+    private void setupDeviceSpinner() {
+        List<String> deviceLabels = new ArrayList<>();
+        for (Models.Device device : viewModel.devices())
+            deviceLabels.add(device.displayName());
+        binding.deviceSpinner.setAdapter(adapter(deviceLabels));
+        binding.deviceSpinner.setOnItemSelectedListener(new SimpleSelect(position -> {
+            if (!suppress) viewModel.selectDevice(viewModel.devices().get(position).id);
         }));
     }
 
@@ -219,6 +237,7 @@ public class BookingFragment extends androidx.fragment.app.Fragment {
             case TIME -> state.canConfirm() && !state.submitting;
         };
         binding.next.setEnabled(enabled && viewModel.isCatalogReady());
+        binding.addDevice.setEnabled(viewModel.isCatalogReady());
         binding.error.setVisibility(state.error != null || !viewModel.isCatalogReady()
                 ? View.VISIBLE : View.GONE);
         binding.error.setText(state.error != null ? state.error : getString(R.string.api_loading));

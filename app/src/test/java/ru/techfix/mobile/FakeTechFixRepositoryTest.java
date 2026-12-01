@@ -68,6 +68,21 @@ public class FakeTechFixRepositoryTest {
         assertEquals(devices.size(), uniqueIds);
     }
 
+    @Test public void createDevice_isAvailableForNextBooking() {
+        int before = TestSupport.await(repository.getDevices()).size();
+        Models.Device created = TestSupport.await(repository.createDevice("Pixel 9", "PX-123"));
+        List<Models.Device> devices = TestSupport.await(repository.getDevices());
+        assertEquals(before + 1, devices.size());
+        assertTrue(devices.stream().anyMatch(device -> device.id.equals(created.id)
+                && device.model.equals("Pixel 9") && device.serial.equals("PX-123")));
+    }
+
+    @Test public void createDevice_allowsEmptySerial() {
+        Models.Device created = TestSupport.await(repository.createDevice("Pixel 9", ""));
+        assertEquals("", created.serial);
+        assertEquals("Pixel 9", created.displayName());
+    }
+
     /**
      * Проверяет положительную начальную цену каждой услуги.
      */

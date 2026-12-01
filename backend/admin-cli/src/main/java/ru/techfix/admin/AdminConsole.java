@@ -21,6 +21,7 @@ final class AdminConsole {
     private final PrintStream out;
     private final Console terminal;
 
+    /** Подключает HTTP-адаптер, поток ввода, вывода и системный терминал. */
     AdminConsole(AdminApi api, BufferedReader input, PrintStream out, Console terminal) {
         this.api = api; this.input = input; this.out = out; this.terminal = terminal;
     }
@@ -51,6 +52,7 @@ final class AdminConsole {
         }
     }
 
+    /** Повторяет запрос учётных данных до успешного входа сотрудника. */
     private void authenticate() {
         while (true) {
             String phone = ask("Логин сотрудника [staff]: ");
@@ -66,6 +68,7 @@ final class AdminConsole {
         }
     }
 
+    /** Печатает доступные сотруднику команды и номера пунктов. */
     private void menu() {
         out.println("1  Клиенты                  2  Профиль и устройства");
         out.println("3  Каталог и филиалы        4  Свободные интервалы");
@@ -115,6 +118,7 @@ final class AdminConsole {
         }
     }
 
+    /** Проверяет допустимый переход статуса и отправляет изменение заявки. */
     private void changeStatus() {
         String id = required("ID заявки: ");
         String current = api.request(id).path("status").asText();
@@ -132,6 +136,7 @@ final class AdminConsole {
         print(api.changeStatus(id, target));
     }
 
+    /** Проверяет завершение заявки, вводит суммы и выставляет счёт. */
     private void createInvoice() {
         String requestId = required("ID завершённой заявки: ");
         JsonNode request = api.request(requestId);
@@ -144,6 +149,7 @@ final class AdminConsole {
         print(api.createInvoice(requestId, customerId, labor, parts));
     }
 
+    /** Показывает счёт и запрашивает явное подтверждение оплаты. */
     private void payInvoice() {
         String id = required("ID счёта: ");
         JsonNode invoice = api.invoice(id);
@@ -172,6 +178,7 @@ final class AdminConsole {
         }
     }
 
+    /** Печатает выбранные поля каждой строки JSON-массива. */
     private void printRows(JsonNode rows, String... fields) {
         if (!rows.isArray() || rows.isEmpty()) { out.println("Записей нет."); return; }
         for (JsonNode row : rows) {
@@ -184,14 +191,17 @@ final class AdminConsole {
         }
     }
 
+    /** Выводит один JSON-объект в читаемом формате. */
     private void print(JsonNode value) { out.println(value.toPrettyString()); }
 
+    /** Читает обязательное поле и отклоняет пустое значение. */
     private String required(String prompt) {
         String value = ask(prompt).strip();
         if (value.isEmpty()) throw new IllegalArgumentException("Поле обязательно");
         return value;
     }
 
+    /** Читает пароль скрыто через терминал, если он доступен. */
     private String password() {
         if (terminal != null) {
             char[] chars = terminal.readPassword("Пароль: ");
@@ -202,6 +212,7 @@ final class AdminConsole {
         return ask("Пароль (ввод виден): ");
     }
 
+    /** Показывает подсказку и читает одну строку до EOF. */
     private String ask(String prompt) {
         out.print(prompt);
         out.flush();
@@ -212,5 +223,6 @@ final class AdminConsole {
         } catch (IOException error) { throw new IllegalStateException("Ошибка чтения консоли", error); }
     }
 
+    /** Сигнализирует о завершении ввода для выхода из меню. */
     private static final class EndOfInput extends RuntimeException {}
 }

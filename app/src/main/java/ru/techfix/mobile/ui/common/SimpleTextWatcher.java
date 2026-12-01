@@ -3,8 +3,10 @@ package ru.techfix.mobile.ui.common;
 import android.text.Editable;
 import android.text.TextWatcher;
 
+/** Передаёт изменение текста формы в один пользовательский обработчик. */
 public class SimpleTextWatcher implements TextWatcher {
 
+    /** Получает актуальную строку после изменения поля ввода. */
     public interface OnText {
 
         /**

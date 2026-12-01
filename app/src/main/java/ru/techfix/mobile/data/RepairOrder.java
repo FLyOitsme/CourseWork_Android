@@ -1,5 +1,6 @@
 package ru.techfix.mobile.data;
 
+/** Данные заказа, которые отображаются в списке и карточке ремонта. */
 public final class RepairOrder {
     public final String id;
     public final String device;

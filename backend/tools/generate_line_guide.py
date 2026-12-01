@@ -87,7 +87,10 @@ def files_for(module: str) -> list[Path]:
     files.extend(sorted((base / "src/main/java").rglob("*.java")))
     files.extend(sorted((base / "src/main/resources").rglob("*.yml")))
     files.extend(sorted((base / "src/main/resources").rglob("*.sql")))
+    files.extend(sorted(p for p in (base / "src/main/resources/static").rglob("*")
+                        if p.is_file() and p.suffix in {".html", ".js", ".css"}))
     files.extend(sorted((base / "src/test/java").rglob("*.java")))
+    files.extend(sorted((base / "src/test/js").rglob("*.js")))
     return files
 
 
@@ -208,6 +211,56 @@ def describe_java(line: str) -> str:
 
 def describe_config(line: str, suffix: str) -> str:
     s = line.strip()
+    if suffix == ".html":
+        if s.startswith("<form"):
+            return "Открывает форму; её отправку обрабатывает сценарий панели."
+        if s.startswith("<input") or "<input" in s or "<select" in s:
+            return "Задаёт поле ввода с типом и браузерной проверкой значения."
+        if "<button" in s:
+            return "Добавляет доступное с клавиатуры действие панели."
+        if "<table" in s or "<thead" in s or "<tbody" in s or "<th" in s:
+            return "Задаёт структуру таблицы; строки данных создаёт JavaScript."
+        if "<script" in s or "<link" in s:
+            return "Подключает локальный ресурс панели без внешнего CDN."
+        if "<section" in s or "<nav" in s:
+            return "Отделяет логическую область интерфейса и задаёт её доступное имя."
+        return "Задаёт элемент HTML-документа панели или закрывает его контейнер."
+    if suffix == ".js":
+        if s.startswith("/*") or s.startswith("/**") or s.startswith("*") or s.startswith("//"):
+            return "Поясняет цель функции или ограничение работы панели."
+        if "addEventListener" in s:
+            return "Подключает обработчик пользовательского действия к DOM-элементу."
+        if "await api(" in s:
+            return "Вызывает backend API через gateway с текущим Bearer-токеном."
+        if "textContent" in s:
+            return "Записывает текст в DOM без интерпретации пользовательских данных как HTML."
+        if "createElement" in s or "insertRow" in s:
+            return "Создаёт DOM-элемент таблицы или формы для ответа API."
+        if "token" in s:
+            return "Читает или обновляет токен только в памяти текущей вкладки."
+        if "function " in s:
+            return "Объявляет функцию интерфейса для загрузки, отображения или изменения данных."
+        return "Продолжает выражение JavaScript или завершает его блок."
+    if suffix == ".css":
+        return "Определяет внешний вид элемента панели; правило действует только на статическую страницу gateway."
+    if suffix == ".py":
+        if s.startswith('"""') or s.startswith("#"):
+            return "Поясняет назначение приёмника, теста или следующей функции."
+        if s.startswith("import ") or s.startswith("from "):
+            return "Подключает модуль стандартной библиотеки или локальный код приёмника."
+        if s.startswith("def ") or s.startswith("class "):
+            return "Объявляет функцию или класс для проверки, хранения либо обработки HTTP-запроса."
+        if "hmac." in s or "hashlib." in s:
+            return "Вычисляет или проверяет HMAC-SHA256 по времени и исходному телу запроса."
+        if "connection.execute" in s or "sqlite3.connect" in s:
+            return "Выполняет операцию SQLite с параметрами, сохраняя события по уникальному ID."
+        if "send_error" in s or "send_response" in s:
+            return "Задаёт HTTP-статус подтверждения или отказа приёмника."
+        if s.startswith("if ") or s.startswith("elif "):
+            return "Проверяет входные данные или выбирает следующую ветку обработки."
+        if s.startswith("return "):
+            return "Возвращает результат проверки или обработки вызывающему коду."
+        return "Продолжает выражение Python или завершает текущий блок."
     if suffix == ".sql":
         if s.upper().startswith("CREATE TABLE"):
             return "Создаёт таблицу в базе данного сервиса."
@@ -283,8 +336,10 @@ def render_file(path: Path) -> str:
 
 def main() -> None:
     files = [ROOT / "settings.gradle", ROOT / "build.gradle", ROOT / "Dockerfile",
-             ROOT / "compose.yaml", ROOT / ".env.example",
-             ROOT / "docker/postgres-init.sql", ROOT / "docker/Healthcheck.java"]
+             ROOT / "compose.yaml", ROOT / "compose.webhook.yaml", ROOT / ".env.example",
+             ROOT / "docker/postgres-init.sql", ROOT / "docker/Healthcheck.java",
+             ROOT / "tools/webhook_receiver.py", ROOT / "tools/test_webhook_receiver.py",
+             ROOT / "tools/audit_javadoc.py"]
     for module in MODULES:
         files.extend(files_for(module))
     body = [

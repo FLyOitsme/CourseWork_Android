@@ -3,6 +3,7 @@ package ru.techfix.mobile.data;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+/** Контракт асинхронного доступа к данным клиента и операциям ремонта. */
 public interface TechFixRepository {
 
     /**
@@ -16,6 +17,9 @@ public interface TechFixRepository {
      * @return future с запрошенными данными; ошибка загрузки передаётся через future
      */
     CompletableFuture<List<Models.Device>> getDevices();
+
+    /** Сохраняет новое устройство текущего клиента. */
+    CompletableFuture<Models.Device> createDevice(String model, String serial);
 
     /**
      * Загружает доступные услуги.

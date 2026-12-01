@@ -67,7 +67,10 @@ public class AuthController {
         return view(account);
     }
 
-    /** Формирует ответ с токеном для найденной учётной записи. */
+    /** Формирует ответ с токеном для найденной учётной записи.
+     *  @param account учётная запись, для которой формируется ответ; не должна быть {@code null} и должна содержать {@code id} и {@code role}
+     *  @return данные аутентификации с выпущенным токеном
+     * */
     private AuthView view(Account account) {
         return new AuthView(account.id, account.role,
                 tokens.issue(account.id, account.role, 3600), 3600);
@@ -97,7 +100,9 @@ class Account {
     @jakarta.persistence.Column(unique = true, nullable = false) String phone;
     @jakarta.persistence.Column(nullable = false) String passwordHash;
     @Enumerated(EnumType.STRING) TokenCodec.Role role;
+    /** Создаёт хранимую учётную запись; пустой конструктор нужен JPA. */
     protected Account() {}
+    /** Создаёт учётную запись с логином, хешем пароля и ролью. */
     Account(String id, String phone, String passwordHash, TokenCodec.Role role) {
         this.id = id; this.phone = phone; this.passwordHash = passwordHash; this.role = role;
     }
@@ -105,13 +110,16 @@ class Account {
 
 /** Операции поиска учётной записи по телефону. */
 interface AccountRepository extends JpaRepository<Account, String> {
+    /** Находит учётную запись по логину для проверки пароля при входе. */
     java.util.Optional<Account> findByPhone(String phone);
+    /** Проверяет уникальность номера телефона перед регистрацией. */
     boolean existsByPhone(String phone);
 }
 
 /** Создаёт и проверяет хеш пароля PBKDF2 с индивидуальной солью. */
 final class Passwords {
     private static final SecureRandom RANDOM = new SecureRandom();
+    /** Запрещает создание экземпляра класса с функциями хеширования. */
     private Passwords() {}
 
     /**
@@ -161,7 +169,7 @@ class AuthSeed {
         return args -> {
             if (!accounts.existsById("demo")) accounts.save(new Account("demo", "+7 (999) 000-00-00",
                     Passwords.hash(demoPassword), TokenCodec.Role.CUSTOMER));
-            if (!accounts.existsById("staff")) accounts.save(new Account("staff", "00000000",
+            if (!accounts.existsById("staff")) accounts.save(new Account("staff", "staff",
                     Passwords.hash(staffPassword), TokenCodec.Role.STAFF));
         };
     }

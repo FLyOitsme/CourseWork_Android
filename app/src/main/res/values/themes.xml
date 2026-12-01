@@ -1,3 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.TechFix" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.TechFix" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorTertiary">@color/techfix_tertiary_green</item>
+        <item name="colorOnTertiary">@color/techfix_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/techfix_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/techfix_on_tertiary_container</item>
+    </style>
 </resources>

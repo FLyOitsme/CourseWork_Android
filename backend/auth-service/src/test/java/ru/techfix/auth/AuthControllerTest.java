@@ -33,6 +33,14 @@ class AuthControllerTest {
         assertThrows(ResponseStatusException.class, () -> controller.register(input));
     }
 
+    @Test void seededStaffUsesDocumentedLogin() {
+        AuthController.AuthView staff = controller.login(
+                new AuthController.Credentials("staff", "staff-password"));
+        assertEquals("staff", staff.customerId());
+        assertEquals(TokenCodec.Role.STAFF, staff.role());
+        assertEquals("staff", accounts.findById("staff").orElseThrow().phone);
+    }
+
     @Test void rejectsOversizedCredentialsBeforePasswordHashing() {
         assertFalse(validator.validate(new AuthController.Credentials("x".repeat(65), "strong-password")).isEmpty());
         assertFalse(validator.validate(new AuthController.Credentials("staff", "x".repeat(129))).isEmpty());

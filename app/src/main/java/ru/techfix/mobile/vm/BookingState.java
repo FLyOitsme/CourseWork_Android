@@ -3,8 +3,10 @@ package ru.techfix.mobile.vm;
 import java.io.Serializable;
 import java.util.Objects;
 
+/** Сохраняемое состояние мастера записи между пересозданиями экрана. */
 public class BookingState implements Serializable {
 
+    /** Шаг мастера, определяющий текущий набор полей и доступные переходы. */
     public enum Step {
         DEVICE,
         PLACE,

@@ -3,8 +3,10 @@ package ru.techfix.mobile.ui.common;
 import android.view.View;
 import android.widget.AdapterView;
 
+/** Адаптер события выбора элемента для компактных форм Android. */
 public class SimpleSelect implements AdapterView.OnItemSelectedListener {
 
+    /** Обработчик позиции, выбранной пользователем в списке. */
     public interface OnPick {
 
         /**

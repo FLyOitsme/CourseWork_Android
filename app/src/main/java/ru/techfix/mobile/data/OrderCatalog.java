@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+/** Объединяет новые заявки из текущего сеанса и демонстрационные заказы для экранов. */
 public final class OrderCatalog {
     private static final List<RepairOrder> NEW_ORDERS = new CopyOnWriteArrayList<>();
 

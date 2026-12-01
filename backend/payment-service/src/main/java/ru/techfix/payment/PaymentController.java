@@ -192,7 +192,9 @@ class Invoice {
     String providerReference;
     OffsetDateTime paidAt;
     @Version long version;
+    /** Создаёт счёт; пустой конструктор используется JPA. */
     protected Invoice() {}
+    /** Создаёт счёт на работу и детали для завершённой заявки. */
     Invoice(String publicId, String requestId, String customerId,
             long laborCents, long partsCents, long amountCents) {
         this.publicId = publicId; this.requestId = requestId; this.customerId = customerId;
@@ -203,8 +205,11 @@ class Invoice {
 
 /** Запросы счетов, включая чтение с блокировкой перед оплатой. */
 interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+    /** Находит счёт по публичному идентификатору, доступному через API. */
     java.util.Optional<Invoice> findByPublicId(String publicId);
+    /** Возвращает счета, упорядоченные по идентификатору заявки. */
     List<Invoice> findAllByOrderByRequestIdAsc();
+    /** Проверяет, что для заявки ещё не создан счёт. */
     boolean existsByRequestId(String requestId);
     /** Загружает счёт с блокировкой строки до завершения транзакции. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

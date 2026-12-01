@@ -1,0 +1,61 @@
+:root{font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#142135;background:#f3f6fa}
+*{box-sizing:border-box}
+body{margin:0}
+.shell{max-width:1320px;margin:auto;padding:28px 24px 70px}
+.topbar,.toolbar,.webhook-tools{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.topbar{border-bottom:1px solid #d6dee9;padding-bottom:22px}
+.eyebrow{font-size:.72rem;letter-spacing:.18em;font-weight:800;color:#1470a8;margin:0}
+h1{font-size:clamp(1.7rem,3vw,2.4rem);margin:4px 0 0}
+h2{font-size:1.35rem}
+h3{margin:0 0 12px}
+.login-card,.panel,.detail{background:#fff;border:1px solid #dfe6ee;border-radius:14px;box-shadow:0 8px 26px #1421350a}
+.login-card{max-width:450px;margin:64px auto;padding:30px}
+.login-card p,.panel>p{color:#536276}
+.login-card form{display:grid;gap:16px;margin-top:24px}
+label{display:grid;gap:5px;font-weight:650;font-size:.88rem}
+input,select{width:100%;border:1px solid #b8c5d3;border-radius:8px;padding:10px 12px;font:inherit;color:inherit;background:#fff}
+input:focus,select:focus,button:focus-visible{outline:2px solid #168bc9;outline-offset:2px}
+button{border:0;border-radius:8px;padding:10px 14px;background:#156f9e;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:#07577e}
+button:disabled{opacity:.55;cursor:default}
+.ghost{color:#156f9e;background:#e8f2f8}
+.ghost:hover{background:#d7eaf5}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin:24px 0}
+.tabs button{white-space:nowrap;color:#40546a;background:transparent}
+.tabs button[aria-current]{background:#156f9e;color:white}
+.toolbar{margin:18px 0}
+.toolbar h2{margin:0}
+.panel{padding:20px}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:780px}
+th{text-align:left;color:#536276;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+th,td{border-bottom:1px solid #e8edf2;padding:12px 10px;vertical-align:top}
+td{font-size:.9rem}
+td button{font-size:.83rem;padding:7px 10px}
+code{font:inherit;font-size:.83rem;overflow-wrap:anywhere}
+.subtle{color:#6b7989;font-size:.8rem}
+.status{display:inline-block;border-radius:50px;padding:3px 9px;background:#e7edf4;font-weight:700;font-size:.78rem}
+.status.DELIVERED,.status.PAID,.status.DONE{background:#d8f3e5;color:#17633d}
+.status.FAILED,.status.CANCELLED{background:#ffe5e2;color:#9e332b}
+.status.PENDING,.status.CONFIRMED{background:#fff0d3;color:#8a5900}
+.inline-form{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr)) auto;gap:12px;align-items:end;margin:18px 0 28px}
+.slots-form{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;margin-top:24px;max-width:700px}
+.catalog-grid{display:grid;grid-template-columns:2fr 1fr;gap:24px}
+.catalog-grid table{min-width:0}
+.detail{padding:18px;margin-top:20px}
+.notice{border-radius:8px;padding:12px 16px;margin-top:16px;background:#e4f4e9;color:#205d3b}
+.notice.error{background:#ffe6e3;color:#8d2c26}
+.webhook-tools{border:1px solid #dce5ed;border-radius:10px;background:#f8fbfd;padding:12px 16px}
+.webhook-tools p{margin:0}
+@media(max-width:900px){.inline-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.inline-form button{grid-column:1/-1}
+.catalog-grid{grid-template-columns:1fr}
+}
+@media(max-width:580px){.shell{padding:16px 12px 50px}
+.topbar{align-items:flex-start}
+.login-card{margin:24px auto;padding:20px}
+.panel{padding:12px}
+.inline-form,.slots-form{grid-template-columns:1fr}
+.webhook-tools{align-items:flex-start;flex-direction:column}
+}
+

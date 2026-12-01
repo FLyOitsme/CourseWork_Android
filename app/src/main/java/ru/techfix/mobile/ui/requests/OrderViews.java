@@ -16,6 +16,7 @@ import com.google.android.material.color.MaterialColors;
 import ru.techfix.mobile.R;
 import ru.techfix.mobile.data.RepairOrder;
 
+/** Общие правила форматирования и отображения заказов на экранах заявок. */
 public final class OrderViews {
 
     /** Короткая подпись для UUID в списке. В навигации и деталях используется полный номер. */

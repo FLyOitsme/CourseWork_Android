@@ -1,0 +1,28 @@
+# Optional local receiver. The base compose.yaml and published ports stay unchanged.
+services:
+  webhook-receiver:
+    image: python:3.13-alpine
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python", "-u", "/app/webhook_receiver.py"]
+    environment:
+      NOTIFICATION_WEBHOOK_KEY: ${NOTIFICATION_WEBHOOK_KEY:?Set NOTIFICATION_WEBHOOK_KEY in .env}
+    volumes:
+      - ./tools/webhook_receiver.py:/app/webhook_receiver.py:ro
+      - webhook-events:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  notification-service:
+    environment:
+      NOTIFICATION_WEBHOOK_URL: http://webhook-receiver:8090/events
+      NOTIFICATION_WEBHOOK_KEY: ${NOTIFICATION_WEBHOOK_KEY:?Set NOTIFICATION_WEBHOOK_KEY in .env}
+    depends_on:
+      webhook-receiver:
+        condition: service_healthy
+
+volumes:
+  webhook-events:

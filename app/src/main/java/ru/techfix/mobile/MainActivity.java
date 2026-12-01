@@ -17,6 +17,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationBarView;
 import ru.techfix.mobile.databinding.ActivityMainBinding;
 
+/** Главная Activity с навигацией между пользовательскими разделами TechFix. */
 public class MainActivity extends AppCompatActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());

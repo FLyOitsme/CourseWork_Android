@@ -96,7 +96,9 @@ class ServiceEntity {
     String name;
     int priceFrom;
     String description;
+    /** Создаёт запись услуги; пустой конструктор используется JPA. */
     protected ServiceEntity() {}
+    /** Создаёт услугу каталога с начальной ценой и описанием. */
     ServiceEntity(String id, String name, int priceFrom, String description) {
         this.id = id; this.name = name; this.priceFrom = priceFrom; this.description = description;
     }
@@ -107,16 +109,20 @@ class ServiceEntity {
 class BranchEntity {
     @Id String id;
     String name;
+    /** Создаёт запись филиала; пустой конструктор используется JPA. */
     protected BranchEntity() {}
+    /** Создаёт филиал с постоянным идентификатором и названием. */
     BranchEntity(String id, String name) { this.id = id; this.name = name; }
 }
 
 /** Запросы услуг с сортировкой по названию. */
 interface ServiceRepository extends JpaRepository<ServiceEntity, String> {
+    /** Возвращает записи каталога в порядке названий. */
     List<ServiceEntity> findAllByOrderByNameAsc();
 }
 /** Запросы филиалов с сортировкой по названию. */
 interface BranchRepository extends JpaRepository<BranchEntity, String> {
+    /** Возвращает записи каталога в порядке названий. */
     List<BranchEntity> findAllByOrderByNameAsc();
 }
 

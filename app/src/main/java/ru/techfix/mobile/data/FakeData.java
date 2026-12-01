@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+/** Демо-данные для автономного режима и экранов без подключённого backend. */
 public final class FakeData {
 
     public static final Models.User USER =

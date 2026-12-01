@@ -13,7 +13,13 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.fragment.app.Fragment;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import ru.techfix.mobile.data.Models.RepairRequest;
+import ru.techfix.mobile.data.Models.RequestStatus;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -80,6 +86,56 @@ public class ResponsiveScreensTest {
                 }
             }
         }
+    }
+
+    /** Проверяет сортировку визитов, перевод времени, фильтрацию и раскрытие недели при 200%. */
+    @Test public void profileShowsUpcomingVisitsAndFullWeek() {
+        RuntimeEnvironment.setFontScale(2f);
+        try (ActivityController<TestHostActivity> host = TestHostActivity.launch()) {
+            var activity = host.get();
+            OffsetDateTime date = OffsetDateTime.now(ZoneOffset.UTC).plusDays(1)
+                    .withHour(10).withMinute(0);
+            var requests = List.of(visit("Поздний", date.plusDays(1), RequestStatus.CONFIRMED),
+                    visit("Отменён", date, RequestStatus.CANCELLED),
+                    visit("Прошедший", date.minusDays(2), RequestStatus.CONFIRMED),
+                    visit("Ближайший", date, RequestStatus.CONFIRMED));
+            ((TechFixApplication) activity.getApplication()).replaceRepository(new FakeRepository() {
+                /** Возвращает записи без задержки для проверки готового профиля. */
+                @Override public CompletableFuture<List<RepairRequest>> getRequests() {
+                    return CompletableFuture.completedFuture(requests);
+                }
+            });
+            View profile = TestHostActivity.show(activity, new ProfileFragment()).requireView();
+            ViewGroup visits = profile.findViewById(R.id.appointments);
+            assertEquals(2, visits.getChildCount());
+            TextView first = visits.getChildAt(0).findViewById(R.id.service);
+            assertEquals("Ближайший", first.getText());
+            TextView time = visits.getChildAt(0).findViewById(R.id.time);
+            assertTrue(time.getText().toString().contains("13:00 МСК"));
+
+            View firstDay = profile.findViewById(R.id.day);
+            ViewGroup week = (ViewGroup) firstDay.getParent().getParent();
+            ViewGroup item = (ViewGroup) week.getParent();
+            assertEquals(View.GONE, week.getVisibility());
+            item.findViewById(R.id.row).performClick();
+            assertEquals(View.VISIBLE, week.getVisibility());
+            assertEquals(8, week.getChildCount()); // Подпись часового пояса и семь дней.
+            int marked = 0;
+            for (int i = 1; i < week.getChildCount(); i++) {
+                TextView day = week.getChildAt(i).findViewById(R.id.day);
+                if (day.getText().toString().contains("сегодня")) marked++;
+            }
+            assertEquals(1, marked);
+            measure(profile, 320, View.MeasureSpec.EXACTLY, 600);
+            checkWidths(profile);
+            item.findViewById(R.id.row).performClick();
+            assertEquals(View.GONE, week.getVisibility());
+        }
+    }
+
+    /** Создаёт визит с известным временем, филиалом и состоянием заявки. */
+    private static RepairRequest visit(String name, OffsetDateTime at, RequestStatus status) {
+        return new RepairRequest(name, name, "MacBook", status, null, null, at, "Филиал на Советской");
     }
 
     /** Диалог отмечает сохранённый режим и передаёт выбранное значение в AppCompat. */

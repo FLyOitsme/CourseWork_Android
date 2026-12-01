@@ -11,6 +11,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import ru.techfix.mobile.R;
 import ru.techfix.mobile.databinding.FragmentBookingSuccessBinding;
 
+/** Показывает подтверждение после успешного создания заявки. */
 public class BookingSuccessFragment extends androidx.fragment.app.Fragment {
 
     private FragmentBookingSuccessBinding binding;

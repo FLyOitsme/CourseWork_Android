@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.Spinner;
 import android.widget.TextView;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.SavedStateViewModelFactory;
 import androidx.lifecycle.ViewModelProvider;
@@ -28,6 +29,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowDialog;
+import java.util.ArrayList;
 import ru.techfix.mobile.data.FakeData;
 import ru.techfix.mobile.data.FakeTechFixRepository;
 import ru.techfix.mobile.data.Models;
@@ -219,6 +222,60 @@ public class ScreensTest {
         assertTrue(allText, allText.contains("ул. Ленина, 45"));
     }
 
+    @Test public void profileFragment_addsDeviceAndUpdatesCount() throws Exception {
+        ProfileFragment fragment = show(new ProfileFragment(), null);
+        View root = viewOf(fragment);
+        TextView count = find(root, R.id.profileDeviceCount);
+        waitForText(count, "3");
+
+        ArrayList<View> matches = new ArrayList<>();
+        root.findViewsWithText(matches, "Мои устройства", View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, matches.size());
+        ((View) matches.get(0).getParent().getParent()).performClick();
+        AlertDialog list = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertEquals(3, list.getListView().getAdapter().getCount());
+        list.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        idle();
+
+        AlertDialog form = (AlertDialog) ShadowDialog.getLatestDialog();
+        form.<EditText>findViewById(R.id.model).setText("Pixel 9");
+        form.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        waitForText(count, "4");
+
+        ((View) matches.get(0).getParent().getParent()).performClick();
+        AlertDialog updated = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertEquals(4, updated.getListView().getAdapter().getCount());
+    }
+
+    @Test public void bookingFragment_addsDeviceAndSelectsIt() throws Exception {
+        BookingFragment fragment = show(new BookingFragment(), null);
+        View root = viewOf(fragment);
+        viewModelOf(fragment).selectService("diag");
+        find(root, R.id.addDevice).performClick();
+        idle();
+        AlertDialog form = (AlertDialog) ShadowDialog.getLatestDialog();
+        form.<EditText>findViewById(R.id.model).setText("Pixel 9");
+        form.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+
+        Spinner spinner = find(root, R.id.deviceSpinner);
+        for (int i = 0; i < 60 && spinner.getAdapter().getCount() != 4; i++) {
+            Thread.sleep(50);
+            idle();
+        }
+        assertEquals(4, spinner.getAdapter().getCount());
+        assertEquals("Pixel 9", spinner.getSelectedItem().toString());
+        assertEquals("diag", stateOf(fragment).serviceId);
+        assertEquals(viewModelOf(fragment).devices().get(3).id, stateOf(fragment).deviceId);
+    }
+
+    private static void waitForText(TextView view, String expected) throws InterruptedException {
+        for (int i = 0; i < 60 && !expected.contentEquals(view.getText()); i++) {
+            Thread.sleep(50);
+            idle();
+        }
+        assertEquals(expected, view.getText().toString());
+    }
+
     /**
      * Проверяет присутствие всех демонстрационных заказов в списке.
      */
@@ -274,7 +331,7 @@ public class ScreensTest {
 
         withBooking(args, fragment -> {
             View root = viewOf(fragment);
-            assertEquals("iPhone 14 Pro",
+            assertEquals("iPhone 14 Pro · F2LQ9876",
                     ((Spinner) find(root, R.id.deviceSpinner)).getSelectedItem().toString());
             assertTrue(((Spinner) find(root, R.id.serviceSpinner))
                     .getSelectedItem().toString().startsWith("Ремонт экрана"));

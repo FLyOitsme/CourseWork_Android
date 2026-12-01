@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="techfix_tertiary_green">#4CAF50</color>
+    <color name="techfix_on_tertiary">#FFFFFF</color>
+    <color name="techfix_tertiary_container">#C8E6C9</color>
+    <color name="techfix_on_tertiary_container">#1B5E20</color>
+</resources>

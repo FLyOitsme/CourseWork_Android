@@ -3,6 +3,7 @@ package ru.techfix.mobile.di;
 import ru.techfix.mobile.data.FakeTechFixRepository;
 import ru.techfix.mobile.data.TechFixRepository;
 
+/** Хранит выбранную реализацию репозитория для экранов приложения. */
 public final class AppContainer {
 
     private volatile TechFixRepository repository = new FakeTechFixRepository();

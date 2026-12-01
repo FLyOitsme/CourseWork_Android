@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TechFix — панель сотрудника</title>
+  <link rel="stylesheet" href="/admin/styles.css">
+  <script src="/admin/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div><p class="eyebrow">TECHFIX / BACK OFFICE</p><h1>Панель сотрудника</h1></div>
+      <button id="logout" class="ghost" type="button" hidden>Выйти</button>
+    </header>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <section id="login-view" class="login-card" aria-labelledby="login-title">
+      <h2 id="login-title">Вход</h2>
+      <p>Используйте учётную запись с ролью STAFF. Токен хранится только до закрытия страницы.</p>
+      <form id="login-form">
+        <label>Логин или телефон<input name="phone" autocomplete="username" placeholder="staff" required maxlength="64"></label>
+        <label>Пароль<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
+        <button type="submit">Войти</button>
+      </form>
+    </section>
+    <section id="workspace" hidden>
+      <nav class="tabs" aria-label="Разделы">
+        <button type="button" data-tab="requests" aria-current="page">Заявки</button>
+        <button type="button" data-tab="customers">Клиенты</button>
+        <button type="button" data-tab="catalog">Каталог и расписание</button>
+        <button type="button" data-tab="invoices">Счета</button>
+        <button type="button" data-tab="notifications">Уведомления</button>
+      </nav>
+      <div class="toolbar"><h2 id="section-title">Заявки</h2><button id="refresh" type="button" class="ghost">Обновить</button></div>
+      <div id="requests-panel" class="panel">
+        <p>Выберите допустимый следующий статус заявки. Счёт создаётся после завершения ремонта.</p>
+        <div class="table-wrap"><table><thead><tr><th>Заявка</th><th>Клиент</th><th>Устройство / услуга</th><th>Визит</th><th>Статус</th><th>Действие</th></tr></thead><tbody id="requests-rows"></tbody></table></div>
+      </div>
+      <div id="customers-panel" class="panel" hidden>
+        <p>Профили клиентов. Выберите клиента, чтобы увидеть его устройства.</p>
+        <div class="table-wrap"><table><thead><tr><th>Клиент</th><th>Имя</th><th>Телефон</th><th>Обслуживается с</th><th></th></tr></thead><tbody id="customers-rows"></tbody></table></div>
+        <div id="devices" class="detail" hidden><h3>Устройства клиента</h3><div id="devices-content"></div></div>
+      </div>
+      <div id="catalog-panel" class="panel" hidden>
+        <p>Услуги и филиалы из справочника. Для выбранного филиала можно проверить доступность визита на дату.</p>
+        <div class="catalog-grid">
+          <div><h3>Услуги</h3><div class="table-wrap"><table><thead><tr><th>Название</th><th>Цена от</th><th>Описание</th></tr></thead><tbody id="services-rows"></tbody></table></div></div>
+          <div><h3>Филиалы</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Название</th></tr></thead><tbody id="branches-rows"></tbody></table></div></div>
+        </div>
+        <form id="slots-form" class="slots-form">
+          <label>Филиал<select name="branchId" id="slots-branch" required></select></label>
+          <label>Дата<input name="date" type="date" required></label>
+          <button type="submit">Показать интервалы</button>
+        </form>
+        <div id="slots-result" class="detail" hidden><h3>Интервалы визита</h3><div id="slots-content"></div></div>
+      </div>
+      <div id="invoices-panel" class="panel" hidden>
+        <p>Суммы указываются в рублях. Перед оплатой требуется отдельное подтверждение.</p>
+        <form id="invoice-form" class="inline-form">
+          <label>Публичный ID завершённой заявки<input name="requestId" required></label>
+          <label>ID клиента<input name="customerId" required></label>
+          <label>Работа, ₽<input name="labor" type="number" min="0.01" step="0.01" required></label>
+          <label>Запчасти, ₽<input name="parts" type="number" min="0" step="0.01" value="0" required></label>
+          <button type="submit">Выставить счёт</button>
+        </form>
+        <div class="table-wrap"><table><thead><tr><th>Счёт</th><th>Заявка</th><th>Клиент</th><th>Сумма</th><th>Статус</th><th></th></tr></thead><tbody id="invoices-rows"></tbody></table></div>
+      </div>
+      <div id="notifications-panel" class="panel" hidden>
+        <div class="webhook-tools"><p id="webhook-state">Проверяем настройку webhook…</p><button id="webhook-test" type="button">Отправить тестовое событие</button></div>
+        <p>Повторная доставка возможна для событий PENDING и FAILED. Событие может прийти получателю более одного раза: используйте его публичный ID для дедупликации.</p>
+        <div class="table-wrap"><table><thead><tr><th>Событие</th><th>Клиент / заявка</th><th>Тип и сообщение</th><th>Статус</th><th>Попытки / ошибка</th><th></th></tr></thead><tbody id="notifications-rows"></tbody></table></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
